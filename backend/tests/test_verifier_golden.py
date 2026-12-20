@@ -38,3 +38,19 @@ def test_domain_bound_seed_and_literals() -> None:
     assert first == build_cases(domain, challenge, 'Try [99, -3]')
     assert first[0] == [[99, -3]]
     assert len(first) <= 10
+
+
+async def test_domain_applicability_and_interpreted_as() -> None:
+    challenges = load_challenges()
+    factorial = challenges['factorial']
+    for text in ('it works for an empty list', 'it works for duplicates'):
+        claim = await extract(text, MockLLM())
+        evidence = verify(claim, factorial.buggy_code, factorial, SubprocessRunner())
+        assert evidence.verdict == 'INCONCLUSIVE'
+        assert evidence.detail == "That kind of input doesn't apply to this function"
+        assert 'inputs:' in evidence.interpreted_as
+
+    total = challenges['total_off_by_one']
+    bounds_claim = await extract('it never goes out of bounds', MockLLM())
+    bounds_ev = verify(bounds_claim, total.buggy_code, total, SubprocessRunner())
+    assert bounds_ev.interpreted_as == 'bounds · no IndexError · inputs: singleton'

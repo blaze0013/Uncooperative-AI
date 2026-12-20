@@ -43,7 +43,8 @@ def extract_keywords(text: str) -> dict:
     elif not any(word in lower for word in ('empty', 'singleton', 'one-element', 'single element', 'negative', 'duplicate')):
         confidence = 0.0
     if name == 'no_exception_on':
-        negated = any(word in lower for word in ('raises', 'exception', 'crashes', 'fails')) and 'no exception' not in lower
+        negated = any(word in lower for word in ('raises', 'exception', 'crashes', 'fails')) and not any(
+            phrase in lower for phrase in ('no exception', 'never raises', 'without exception', "doesn't raise"))
     elif family == 'return_property' and re.search(r'\bnot\b|\bisn.t\b|\bdoesn.t\b', lower):
         negated = True
     return {'claim_text': text, 'family': family, 'predicate': {'name': name, 'params': params, 'negated': negated},

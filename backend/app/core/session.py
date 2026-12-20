@@ -2,6 +2,7 @@ import asyncio
 from collections import deque
 import json
 import logging
+import re
 import time
 from uuid import uuid4
 
@@ -23,6 +24,33 @@ from app.runner.subprocess_runner import SubprocessRunner
 from app.schemas import Challenge, ClaimSpec, ClientEvent, Evidence, ServerEvent, Verdict
 
 logger = logging.getLogger('inquisitor')
+
+_FAMILY_VARIANTS: dict[str, set[str]] = {
+    'bounds': {'bound', 'bounds', 'index', 'indexes', 'indices'},
+    'termination': {'termination', 'terminate', 'terminates', 'loop', 'loops', 'infinite'},
+    'edge_inputs': {'edge', 'edge input', 'edge inputs', 'edge case', 'edge cases'},
+    'return_properties': {'return', 'returns', 'return property', 'return properties', 'output', 'outputs'},
+}
+
+
+def bare_family_prompt(text: str, challenge: Challenge) -> str | None:
+    cleaned = re.sub(r'[^\w\s]', '', text).strip().lower()
+    normalized = ' '.join(cleaned.replace('_', ' ').split())
+    family = next((key for key, words in _FAMILY_VARIANTS.items() if normalized in words), None)
+    if family is None:
+        return None
+    int_only = challenge.input_spec.arg_types == ['int']
+    fn = challenge.entry_fn
+    if family == 'bounds':
+        example = 'for a small positive integer it never goes out of bounds' if int_only else 'for a one-element list it never goes out of bounds'
+        return f'For {fn}, could you test a concrete bounds claim such as "{example}"?'
+    if family == 'termination':
+        example = 'it terminates for negative values' if int_only else 'it terminates for a singleton'
+        return f'For {fn}, could you test a concrete termination claim such as "{example}"?'
+    if family == 'edge_inputs':
+        example = 'it works for negative values' if int_only else 'it works for an empty list'
+        return f'For {fn}, could you test a concrete edge-input claim such as "{example}"?'
+    return f'For {fn}, could you test a concrete return-property claim such as "it returns an int"?'
 
 
 class Session:
@@ -103,6 +131,8 @@ class Session:
         supported = False
         if DIRECT_FIX.search(text):
             self.emit('ai_message', {'kind': 'refusal', 'text': 'I will help you test your reasoning. ' + self.challenge.opening_question})
+        elif (family_prompt := bare_family_prompt(text, self.challenge)) is not None:
+            self.emit('ai_message', {'kind': 'question', 'text': family_prompt})
         else:
             claim, evidence = await self.check(text)
             identity = claim_hash(claim) if claim else ''

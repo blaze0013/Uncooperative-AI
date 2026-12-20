@@ -177,20 +177,62 @@ async def test_inconclusive_is_not_marked_repeated(session: Session) -> None:
 
 @pytest.mark.parametrize('keyword,expected_fragment', [
     ('bounds', 'bounds'),
+    ('bounds?', 'bounds'),
+    ('Bounds.', 'bounds'),
     ('termination', 'terminates'),
+    ('loop', 'terminates'),
+    ('edge', 'empty list'),
     ('edge inputs', 'empty list'),
+    ('edge case', 'empty list'),
+    ('return property', 'returns an int'),
     ('return properties', 'returns an int'),
+    ('returns', 'returns an int'),
 ])
 async def test_bare_family_keyword_returns_concrete_socratic_example(
     session: Session, keyword: str, expected_fragment: str
 ) -> None:
     before_score = session.score
+    before_claims = set(session.claims)
     events = await dispatch(session, 'learner_message', text=keyword, code=session.code)
-    evidence_event = next(e for e in events if e['type'] == 'evidence')
+    assert not any(e['type'] == 'evidence' for e in events)
     ai_event = next(e for e in events if e['type'] == 'ai_message')
-    assert evidence_event['payload']['verdict'] == 'INCONCLUSIVE'
-    assert evidence_event['payload']['repeated'] is False
     assert session.score == before_score
+    assert session.claims == before_claims
+    assert session.challenge.entry_fn in ai_event['payload']['text']
     assert expected_fragment in ai_event['payload']['text'].lower()
     assert ai_event['payload']['text'].endswith('?')
     assert ai_event['payload']['text'] != 'Which smallest input would test that idea?'
+
+
+def test_bare_family_keyword_websocket_flow() -> None:
+    with TestClient(app) as client:
+        created = client.post('/api/sessions', json={'challenge_id': 'factorial'}).json()
+        sid = created['session_id']
+        with client.websocket_connect(f'/ws/sessions/{sid}') as socket:
+            socket.receive_json()  # opening question
+            socket.receive_json()  # initial state
+            for idx, (kw, expected) in enumerate([
+                ('bounds?', 'for a small positive integer it never goes out of bounds'),
+                ('loop', 'terminates for negative values'),
+                ('edge case', 'works for negative values'),
+                ('returns', 'returns an int'),
+            ], start=1):
+                socket.send_json({
+                    'type': 'learner_message',
+                    'seq': idx,
+                    'client_state_version': idx - 1,
+                    'text': kw,
+                    'code': created['buggy_code'],
+                })
+                turn_events = []
+                while True:
+                    ev = socket.receive_json()
+                    turn_events.append(ev)
+                    if ev['type'] == 'state':
+                        break
+                assert not any(e['type'] == 'evidence' for e in turn_events)
+                ai_msg = next(e for e in turn_events if e['type'] == 'ai_message')
+                assert 'factorial' in ai_msg['payload']['text']
+                assert expected in ai_msg['payload']['text'].lower()
+                assert ai_msg['payload']['text'].endswith('?')
+                assert turn_events[-1]['payload']['score'] == 0

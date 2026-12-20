@@ -43,6 +43,11 @@ export default function EvidenceCard({
         </span>
       </div>
       <p>{evidence.detail}</p>
+      {evidence.interpreted_as && (
+        <div className="evidence-interpreted" data-testid="evidence-interpreted">
+          <small>Interpreted as</small> {evidence.interpreted_as}
+        </div>
+      )}
       {c && (
         <div className="counterexample">
           <div>

@@ -6,6 +6,15 @@ from pydantic import JsonValue
 from app.schemas import Challenge, Domain
 
 
+LIST_ONLY_DOMAINS = frozenset({'empty', 'duplicates', 'all_equal', 'sorted', 'reverse_sorted'})
+
+
+def valid_classes(classes: list[str], challenge: Challenge) -> list[str]:
+    if 'list[int]' in challenge.input_spec.arg_types:
+        return list(classes)
+    return [name for name in classes if name not in LIST_ONLY_DOMAINS]
+
+
 def literal_cases(text: str, challenge: Challenge) -> list[list[JsonValue]]:
     cases: list[list[JsonValue]] = []
     for token in re.findall(r'\[[\s\d,+-]*\]', text)[:5]:
@@ -33,7 +42,7 @@ def build_cases(domain: Domain, challenge: Challenge, text: str = '') -> list[li
             'zeros': [0], 'duplicates': [2], 'all_equal': [3], 'sorted': [4, 5],
             'reverse_sorted': [5, 4], 'large': [30], 'random_small': list(range(0, 9))}
     cases: list[list[JsonValue]] = []
-    for name in domain.classes:
+    for name in valid_classes(domain.classes, challenge):
         if challenge.input_spec.arg_types == ['int']:
             cases.extend([[value] for value in ints[name]])
         elif challenge.entry_fn == 'binary_search':

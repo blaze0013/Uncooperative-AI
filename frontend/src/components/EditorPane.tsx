@@ -35,103 +35,110 @@ export default function EditorPane({
         </span>
         <span className="language-pill">PYTHON 3</span>
       </div>
-      <div className="challenge-brief">
-        <span className="eyebrow">THE OBJECTIVE</span>
-        <p>{challenge.description}</p>
-        <div className="tags">
-          {challenge.concepts.map((c) => (
-            <span key={c}>{c.replaceAll("_", " ")}</span>
-          ))}
-          <span>
-            {challenge.difficulty === 1 ? "Foundations" : "Intermediate"}
-          </span>
-        </div>
-      </div>
-      <div className="monaco-wrap">
-        <Editor
-          height="100%"
-          language="python"
-          theme="inquisitor-cream"
-          value={code}
-          onChange={(value) => onChange(value ?? "")}
-          loading={
-            <div className="editor-loading">Loading your workspace…</div>
-          }
-          beforeMount={(monaco) =>
-            monaco.editor.defineTheme("inquisitor-cream", {
-              base: "vs",
-              inherit: true,
-              rules: [
-                { token: "keyword", foreground: "C2410C", fontStyle: "bold" },
-                { token: "string", foreground: "15803D" },
-                { token: "number", foreground: "B45309" },
-                { token: "comment", foreground: "8C827A", fontStyle: "italic" },
-              ],
-              colors: {
-                "editor.background": "#FFFDF9",
-                "editor.foreground": "#2B2623",
-                "editorLineNumber.foreground": "#B3A89E",
-                "editorLineNumber.activeForeground": "#F97316",
-                "editor.lineHighlightBackground": "#FBF4EA",
-                "editor.selectionBackground": "#FDE6CE",
-                "editorCursor.foreground": "#F97316",
-              },
-            })
-          }
-          onMount={(_, monaco) => monaco.editor.setTheme("inquisitor-cream")}
-          options={{
-            fontSize: 13.5,
-            lineHeight: 24,
-            fontFamily:
-              '"JetBrains Mono", Consolas, "Courier New", monospace',
-            minimap: { enabled: false },
-            padding: { top: 18, bottom: 12 },
-            scrollBeyondLastLine: false,
-            automaticLayout: true,
-            tabSize: 4,
-            renderLineHighlight: "line",
-            overviewRulerLanes: 0,
-            hideCursorInOverviewRuler: true,
-            wordWrap: "on",
-          }}
-        />
-      </div>
-      <div className="console-box" data-testid="editor-console">
-        <div className="console-header">
-          <span>
-            <Icon name="terminal" size={13} />
-            CONSOLE
-          </span>
-          <small>
-            {repair
-              ? repair.passed
-                ? "ALL CHECKS PASSED"
-                : "CHECK FAILED"
-              : `Entry: ${entry}()`}
-          </small>
-        </div>
-        {repair ? (
-          <div
-            className={`repair-result ${repair.passed ? "passed" : "failed"}`}
-          >
-            <strong>
-              {repair.passed
-                ? "Repair verified. Nicely reasoned."
-                : "The repair needs another look."}
-            </strong>
-            <p>
-              {repair.passed
-                ? "All hidden and regression checks passed."
-                : `Failing categories: ${repair.category_failures.join(", ").replaceAll("_", " ")}.`}
-            </p>
-            <small>{repair.hint_question}</small>
+      <div className="editor-body">
+        <div className="challenge-brief">
+          <span className="eyebrow">THE OBJECTIVE</span>
+          <p>{challenge.description}</p>
+          <div className="tags">
+            {challenge.concepts.map((c) => (
+              <span key={c}>{c.replaceAll("_", " ")}</span>
+            ))}
+            <span>
+              {challenge.difficulty === 1 ? "Foundations" : "Intermediate"}
+            </span>
           </div>
-        ) : (
-          <p className="console-idle">
-            Edit <code>{entry}()</code> above, test a singleton claim, or click{" "}
-            <strong>Submit Repair</strong> to run hidden + regression checks.
-          </p>
-        )}
+        </div>
+        <div className="monaco-wrap">
+          <Editor
+            height="100%"
+            language="python"
+            theme="inquisitor-cream"
+            value={code}
+            onChange={(value) => onChange(value ?? "")}
+            loading={
+              <div className="editor-loading">Loading your workspace…</div>
+            }
+            beforeMount={(monaco) =>
+              monaco.editor.defineTheme("inquisitor-cream", {
+                base: "vs",
+                inherit: true,
+                rules: [
+                  { token: "keyword", foreground: "C2410C", fontStyle: "bold" },
+                  { token: "string", foreground: "15803D" },
+                  { token: "number", foreground: "B45309" },
+                  {
+                    token: "comment",
+                    foreground: "8C827A",
+                    fontStyle: "italic",
+                  },
+                ],
+                colors: {
+                  "editor.background": "#FFFDF9",
+                  "editor.foreground": "#2B2623",
+                  "editorLineNumber.foreground": "#B3A89E",
+                  "editorLineNumber.activeForeground": "#F97316",
+                  "editor.lineHighlightBackground": "#FBF4EA",
+                  "editor.selectionBackground": "#FDE6CE",
+                  "editorCursor.foreground": "#F97316",
+                },
+              })
+            }
+            onMount={(_, monaco) => monaco.editor.setTheme("inquisitor-cream")}
+            options={{
+              fontSize: 13.5,
+              lineHeight: 24,
+              fontFamily:
+                '"JetBrains Mono", Consolas, "Courier New", monospace',
+              minimap: { enabled: false },
+              padding: { top: 18, bottom: 12 },
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              tabSize: 4,
+              renderLineHighlight: "line",
+              overviewRulerLanes: 0,
+              hideCursorInOverviewRuler: true,
+              wordWrap: "on",
+            }}
+          />
+        </div>
+        <div className="console-box" data-testid="editor-console">
+          <div className="console-header">
+            <span>
+              <Icon name="terminal" size={13} />
+              CONSOLE
+            </span>
+            <small>
+              {repair
+                ? repair.passed
+                  ? "ALL CHECKS PASSED"
+                  : "CHECK FAILED"
+                : `Entry: ${entry}()`}
+            </small>
+          </div>
+          {repair ? (
+            <div
+              className={`repair-result ${repair.passed ? "passed" : "failed"}`}
+            >
+              <strong>
+                {repair.passed
+                  ? "Repair verified. Nicely reasoned."
+                  : "The repair needs another look."}
+              </strong>
+              <p>
+                {repair.passed
+                  ? "All hidden and regression checks passed."
+                  : `Failing categories: ${repair.category_failures.join(", ").replaceAll("_", " ")}.`}
+              </p>
+              <small>{repair.hint_question}</small>
+            </div>
+          ) : (
+            <p className="console-idle">
+              Edit <code>{entry}()</code> above, test a singleton claim, or
+              click <strong>Submit Repair</strong> to run hidden + regression
+              checks.
+            </p>
+          )}
+        </div>
       </div>
       <div className="editor-footer">
         <span>

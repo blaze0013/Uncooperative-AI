@@ -73,6 +73,7 @@ class Evidence(StrictModel):
     claim: ClaimSpec | None = None
     verdict: Verdict
     detail: str
+    interpreted_as: str = ''
     counterexample: Counterexample | None = None
     cases_run: int = 0
     score_delta: int = 0

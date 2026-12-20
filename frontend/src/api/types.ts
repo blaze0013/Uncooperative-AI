@@ -60,6 +60,7 @@ export interface Evidence {
   claim: Claim | null;
   verdict: Verdict;
   detail: string;
+  interpreted_as?: string;
   counterexample: {
     input: Json;
     error: string | null;

@@ -37,8 +37,13 @@ GOLDEN: list[tuple[str, str, str]] = [
     ('countdown_sum', 'it never ends for negative values', 'SUPPORTED'),
     ('countdown_sum', 'it terminates for negative values', 'REFUTED'),
     ('countdown_sum', 'it returns int for a singleton', 'SUPPORTED'),
-    ('countdown_sum', 'it works for an empty list', 'SUPPORTED'),
+    ('countdown_sum', 'it works for an empty list', 'INCONCLUSIVE'),
     ('countdown_sum', 'perhaps the moon is involved', 'INCONCLUSIVE'),
+    ('factorial', 'it works for an empty list', 'INCONCLUSIVE'),
+    ('factorial', 'it works for duplicates', 'INCONCLUSIVE'),
+    ('average', 'no exception on empty list', 'REFUTED'),
+    ('find_max', 'no exception on empty list', 'SUPPORTED'),
+    ('find_max', 'it crashes for an empty list', 'REFUTED'),
 ]
 
 ADVERSARIAL: list[str] = [

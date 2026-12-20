@@ -161,4 +161,17 @@ test("reopens a previous demo session from the history sidebar with score and ev
   await expect(page.locator(".score-bar strong").first()).toContainText("15");
   await expect(page.locator(".evidence.refuted")).toBeVisible();
   await expect(page.locator(".evidence.supported")).toBeVisible();
+  await expect(page.getByTestId("evidence-interpreted").first()).toContainText(
+    "inputs:",
+  );
+
+  for (const vp of [
+    { width: 1920, height: 1080 },
+    { width: 1366, height: 768 },
+  ]) {
+    await page.setViewportSize(vp);
+    const box = await page.getByTestId("submit-repair").boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
+  }
 });

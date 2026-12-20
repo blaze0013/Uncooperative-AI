@@ -119,13 +119,13 @@ svg.inq-icon {
 
 /* Header */
 .app-header {
-  min-height: 76px;
+  min-height: 64px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 32px;
-  gap: 20px;
+  padding: 8px 28px;
+  gap: 16px;
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(8px);
   position: sticky;
@@ -265,10 +265,10 @@ svg.inq-icon {
 main {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 24px 32px 48px;
+  padding: 14px 28px 32px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
 }
 
 .eyebrow {
@@ -290,10 +290,10 @@ main {
 }
 
 .page-intro h1 {
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 750;
   letter-spacing: -0.03em;
-  margin: 4px 0 6px;
+  margin: 2px 0 4px;
 }
 
 .page-intro h1 span {
@@ -493,11 +493,11 @@ main {
 
 /* Hint ladder */
 .hint-section {
-  padding: 16px 20px;
+  padding: 10px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -633,7 +633,16 @@ main {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  min-height: 620px;
+  min-height: 0;
+  height: clamp(320px, calc(100vh - 340px), 640px);
+}
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Editor pane */
@@ -728,7 +737,7 @@ main {
 
 .monaco-wrap {
   flex: 1;
-  min-height: 290px;
+  min-height: 180px;
   background: var(--surface-soft);
 }
 
@@ -798,6 +807,7 @@ main {
 }
 
 .editor-footer {
+  flex-shrink: 0;
   padding: 14px 18px;
   border-top: 1px solid var(--border);
   background: var(--surface);
@@ -1030,6 +1040,23 @@ main {
 .evidence p {
   color: var(--text);
   font-size: 13px;
+}
+
+.evidence-interpreted {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+.evidence-interpreted small {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  margin-right: 6px;
 }
 
 .counterexample {
