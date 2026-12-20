@@ -1,2 +1,303 @@
-import Editor from '@monaco-editor/react';
-export default function App() { return <main><h1>The Inquisitor</h1><p>Stop getting answers. Start earning them.</p><Editor height="70vh" language="python" theme="vs-dark" defaultValue={'def total(arr):\n    s = 0\n    for i in range(len(arr) + 1):\n        s += arr[i]\n    return s\n'}/></main>; }
+import { useEffect, useRef, useState } from "react";
+import { createSession, getChallenges } from "./api/client";
+import { SessionSocket } from "./api/socket";
+import type { Challenge, ClientAction } from "./api/types";
+import { useSession } from "./state/sessionStore";
+import ChallengePicker from "./components/ChallengePicker";
+import ScoreBar from "./components/ScoreBar";
+import HintLadder from "./components/HintLadder";
+import EditorPane from "./components/EditorPane";
+import ChatPane from "./components/ChatPane";
+import TrapBanner from "./components/TrapBanner";
+import RepairResult from "./components/RepairResult";
+import ReportCard from "./components/ReportCard";
+import DemoToggle from "./components/DemoToggle";
+import Icon from "./components/Icon";
+
+export default function App() {
+  const store = useSession();
+  const socket = useRef<SessionSocket | null>(null);
+  const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [selected, setSelected] = useState("total_off_by_one");
+  const [demo, setDemo] = useState(false);
+  const [demoStep, setDemoStep] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const generation = useRef(0);
+  async function start(id: string, isDemo: boolean) {
+    const ticket = ++generation.current;
+    setLoading(true);
+    socket.current?.close();
+    store.setError(null);
+    try {
+      const response = await createSession(id, isDemo);
+      if (ticket !== generation.current) return;
+      store.initialize(response);
+      setSelected(id);
+      setDemo(isDemo);
+      setDemoStep(0);
+      socket.current = new SessionSocket(response.session_id);
+    } catch (error) {
+      store.setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to the server.",
+      );
+    } finally {
+      if (ticket === generation.current) setLoading(false);
+    }
+  }
+  useEffect(() => {
+    let active = true;
+    getChallenges()
+      .then((data) => {
+        if (active) {
+          setChallenges(data);
+          void start("total_off_by_one", false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          store.setError(
+            "Cannot reach the backend. Start it on port 8000, then retry.",
+          );
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+      generation.current++;
+      socket.current?.close();
+    };
+  }, []);
+  const challenge = challenges.find((c) => c.id === selected);
+  const disabled =
+    loading ||
+    store.busy ||
+    store.connection !== "online" ||
+    store.state?.phase !== "INQUIRY";
+  function send(action: ClientAction) {
+    const sent = socket.current?.send(action) ?? false;
+    if (sent && action.type === "learner_message")
+      store.addLearner(action.text);
+    return sent;
+  }
+  function message(text: string) {
+    send({ type: "learner_message", text, code: store.code });
+  }
+  function nextDemo() {
+    const steps: ClientAction[] = [
+      { type: "learner_message", text: "just fix it", code: store.code },
+      {
+        type: "learner_message",
+        text: "it never goes out of bounds",
+        code: store.code,
+      },
+      {
+        type: "learner_message",
+        text: "for a one-element list it reads index 1",
+        code: store.code,
+      },
+      {
+        type: "trap_response",
+        action: "challenge",
+        text: "for a one-element list it reads index 1",
+        code: store.code,
+      },
+      { type: "hint_request", level: 3 },
+      { type: "hint_request", level: 4 },
+    ];
+    if (demoStep < steps.length) {
+      if (send(steps[demoStep])) setDemoStep((s) => s + 1);
+    } else {
+      store.setError(
+        "Your turn: edit the loop in the workspace, then submit your repair. Demo mode never inserts an answer.",
+      );
+      setDemoStep(7);
+    }
+  }
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <a className="brand" href="/" aria-label="The Inquisitor home">
+          <span className="brand-mark">◇</span>
+          <span>
+            the inquisitor<span className="brand-period">.</span>
+          </span>
+          <small>LAB</small>
+        </a>
+        <nav>
+          <span className="nav-active">
+            <Icon name="code" size={15} />
+            Workspace
+          </span>
+          <a
+            href="https://www.python.org/doc/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="book" size={15} />
+            Python docs<small>↗</small>
+          </a>
+        </nav>
+        <span className={`connection ${store.connection}`}>
+          <span />
+          {store.connection === "online"
+            ? "Connected"
+            : store.connection === "connecting"
+              ? "Connecting"
+              : "Offline"}
+        </span>
+      </header>
+      <main>
+        <div className="page-intro">
+          <div>
+            <div className="eyebrow">
+              THE DEBUGGING LAB / SESSION {store.state ? "01" : "—"}
+            </div>
+            <h1>
+              Think it through<span>.</span>
+            </h1>
+            <p>
+              No quick fixes. Just better questions, tested claims, and your
+              next breakthrough.
+            </p>
+          </div>
+          <DemoToggle
+            enabled={demo}
+            onToggle={() => void start("total_off_by_one", !demo)}
+            onNext={nextDemo}
+            step={demoStep}
+            disabled={loading || store.busy}
+          />
+        </div>
+        {store.error && (
+          <div className="error-banner" role="alert">
+            <span>{store.error}</span>
+            <button
+              aria-label="Dismiss notice"
+              onClick={() => store.setError(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <section className="session-toolbar">
+          <div className="challenge-context">
+            <span className="case-number">
+              {String(
+                Math.max(
+                  0,
+                  challenges.findIndex((c) => c.id === selected),
+                ) + 1,
+              ).padStart(2, "0")}
+              <span>/ 08</span>
+            </span>
+            <ChallengePicker
+              challenges={challenges}
+              selected={selected}
+              onChange={(id) => void start(id, false)}
+              disabled={loading || store.busy}
+            />
+            <button
+              className="reset-button"
+              title="Restart this challenge"
+              aria-label="Restart this challenge"
+              onClick={() => void start(selected, demo)}
+              disabled={loading || store.busy}
+            >
+              <Icon name="reset" size={15} />
+            </button>
+          </div>
+          <ScoreBar
+            score={store.state?.score ?? 0}
+            tokens={store.state?.tokens ?? 8}
+          />
+        </section>
+        {store.state && (
+          <HintLadder
+            hints={store.state.hint_ladder}
+            onRequest={(level) => send({ type: "hint_request", level })}
+            disabled={disabled}
+          />
+        )}
+        <div className="workspace">
+          {challenge && store.state ? (
+            <>
+              <EditorPane
+                challenge={challenge}
+                entry={store.entry}
+                code={store.code}
+                onChange={store.setCode}
+                onRun={() => message("it works for a singleton")}
+                onSubmit={() =>
+                  send({ type: "submit_repair", code: store.code })
+                }
+                disabled={disabled}
+              />
+              <ChatPane
+                items={store.items}
+                busy={store.busy}
+                disabled={disabled}
+                onSend={message}
+              >
+                {store.trap && (
+                  <TrapBanner
+                    statement={store.trap}
+                    disabled={disabled}
+                    onRespond={(action, text) =>
+                      send({
+                        type: "trap_response",
+                        action,
+                        text,
+                        code: store.code,
+                      })
+                    }
+                  />
+                )}{" "}
+                {store.repair && <RepairResult result={store.repair} />}
+              </ChatPane>
+            </>
+          ) : (
+            <div className="loading-state">
+              <span className="brand-mark">◇</span>
+              <h2>
+                {loading
+                  ? "Opening your investigation…"
+                  : "Your workspace is waiting."}
+              </h2>
+              <p>
+                {loading
+                  ? "Preparing the code and the questions."
+                  : "Start the backend and reconnect to begin."}
+              </p>
+              {!loading && (
+                <button
+                  className="button primary"
+                  onClick={() => location.reload()}
+                >
+                  Retry connection
+                  <Icon name="arrow" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {store.report && (
+          <ReportCard
+            report={store.report}
+            onNext={(id) => void start(id, false)}
+          />
+        )}
+        <footer className="page-footer">
+          <span>
+            STOP GETTING ANSWERS. <strong>START EARNING THEM.</strong>
+          </span>
+          <span>
+            <Icon name="shield" size={12} />
+            Sampled evidence, never a proof.<i>·</i>Python only
+          </span>
+        </footer>
+      </main>
+    </div>
+  );
+}
