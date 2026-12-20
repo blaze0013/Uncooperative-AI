@@ -236,3 +236,71 @@ def test_bare_family_keyword_websocket_flow() -> None:
                 assert expected in ai_msg['payload']['text'].lower()
                 assert ai_msg['payload']['text'].endswith('?')
                 assert turn_events[-1]['payload']['score'] == 0
+
+
+async def test_repeated_refuted_claim_has_zero_delta_and_no_bkt_change(session: Session) -> None:
+    first = await dispatch(session, 'learner_message', text='it never goes out of bounds', code=session.code)
+    first_ev = next(e for e in first if e['type'] == 'evidence')
+    assert first_ev['payload']['verdict'] == 'REFUTED'
+    assert first_ev['payload']['repeated'] is False
+    obs_after_first = session.mastery['bounds'].observations
+
+    second = await dispatch(session, 'learner_message', text='it never goes out of bounds', code=session.code)
+    second_ev = next(e for e in second if e['type'] == 'evidence')
+    assert second_ev['payload']['verdict'] == 'REFUTED'
+    assert second_ev['payload']['repeated'] is True
+    assert second_ev['payload']['score_delta'] == 0
+    assert session.score == 0
+    assert session.mastery['bounds'].observations == obs_after_first
+
+
+def test_run_singleton_does_not_score_or_record_claim() -> None:
+    with TestClient(app) as client:
+        created = client.post('/api/sessions', json={'challenge_id': 'total_off_by_one'}).json()
+        sid = created['session_id']
+        res = client.post(f'/api/sessions/{sid}/run_singleton', json={'code': created['buggy_code']})
+        assert res.status_code == 200
+        body = res.json()
+        assert body['input'] == [7]
+        assert body['error'] == 'IndexError'
+        snap = client.get(f'/api/sessions/{sid}').json()
+        assert snap['score'] == 0
+        replay = client.get(f'/api/sessions/{sid}/replay').json()
+        assert not any(e['type'] == 'evidence' for e in replay['events'])
+
+
+def test_debrief_only_after_pass_and_ends_without_question() -> None:
+    challenge = load_challenges()['total_off_by_one']
+    with TestClient(app) as client:
+        created = client.post('/api/sessions', json={'challenge_id': challenge.id}).json()
+        sid = created['session_id']
+        with client.websocket_connect(f'/ws/sessions/{sid}') as socket:
+            socket.receive_json()
+            socket.receive_json()
+            socket.send_json({'type': 'learner_message', 'seq': 1, 'client_state_version': 0,
+                              'text': 'it never goes out of bounds', 'code': challenge.buggy_code})
+            while socket.receive_json()['type'] != 'state':
+                pass
+            socket.send_json({'type': 'submit_repair', 'seq': 2, 'client_state_version': 1,
+                              'code': challenge.buggy_code})
+            fail_events = []
+            while True:
+                ev = socket.receive_json()
+                fail_events.append(ev)
+                if ev['type'] == 'state' and ev['payload']['phase'] == 'INQUIRY':
+                    break
+            assert not any(e['type'] == 'ai_message' and e['payload'].get('kind') == 'debrief' for e in fail_events)
+
+            socket.send_json({'type': 'submit_repair', 'seq': 3, 'client_state_version': 2,
+                              'code': challenge.reference_fix})
+            pass_events = []
+            while True:
+                ev = socket.receive_json()
+                pass_events.append(ev)
+                if ev['type'] == 'state' and ev['payload']['phase'] == 'REPORT':
+                    break
+            debrief_ev = next(e for e in pass_events if e['type'] == 'ai_message' and e['payload'].get('kind') == 'debrief')
+            text = debrief_ev['payload']['text']
+            assert 'it never goes out of bounds' in text
+            assert '?' not in text
+            assert challenge.reference_fix not in text

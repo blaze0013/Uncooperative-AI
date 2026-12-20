@@ -12,7 +12,7 @@ def claim_hash(claim: ClaimSpec) -> str:
 
 def apply(score: int, reason: str, distinct: bool = True) -> tuple[int, int]:
     delta = DELTAS.get(reason, 0)
-    if reason == Verdict.SUPPORTED and not distinct:
+    if reason in (Verdict.SUPPORTED, Verdict.REFUTED) and not distinct:
         delta = 0
     updated = max(0, score + delta)
     return updated, updated - score

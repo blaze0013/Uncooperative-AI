@@ -33,13 +33,15 @@ export default function EvidenceCard({
           )}
         </span>
         <span
-          className={`score-badge ${evidence.score_delta > 0 ? "pos" : evidence.score_delta < 0 ? "neg" : "neutral"}`}
+          className={`score-badge ${evidence.repeated ? "neutral" : evidence.score_delta > 0 ? "pos" : evidence.score_delta < 0 ? "neg" : "neutral"}`}
         >
-          {evidence.score_delta > 0
-            ? `+${evidence.score_delta} credibility`
-            : evidence.score_delta < 0
-              ? `${evidence.score_delta} credibility`
-              : "No score change"}
+          {evidence.repeated
+            ? "Already tested · no score change"
+            : evidence.score_delta > 0
+              ? `+${evidence.score_delta} credibility`
+              : evidence.score_delta < 0
+                ? `${evidence.score_delta} credibility`
+                : "No score change"}
         </span>
       </div>
       <p>{evidence.detail}</p>

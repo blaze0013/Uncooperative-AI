@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Report } from "../api/types";
 import Icon from "./Icon";
 
@@ -15,8 +16,16 @@ export default function ReportCard({
   report: Report;
   onNext: (id: string) => void;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
   return (
-    <section className="report-card card-surface card-animate" data-testid="report-card">
+    <section
+      ref={ref}
+      className="report-card card-surface card-animate"
+      data-testid="report-card"
+    >
       <div className="eyebrow">
         <Icon name="shieldMagnifier" size={15} />
         YOUR INVESTIGATION, REVIEWED

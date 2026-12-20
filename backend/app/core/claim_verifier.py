@@ -71,6 +71,8 @@ def verify(claim: ClaimSpec | None, code: str, challenge: Challenge, runner: Run
     if any(passed is None for _, passed in checks):
         unknown.cases_run = len(checks)
         return unknown
-    return Evidence(claim=claim, verdict=Verdict.SUPPORTED, cases_run=len(checks),
+    count = len(checks)
+    noun = 'case passes' if count == 1 else 'cases pass'
+    return Evidence(claim=claim, verdict=Verdict.SUPPORTED, cases_run=count,
                     interpreted_as=interpreted,
-                    detail=f'{len(checks)} sampled cases pass; not a proof.')
+                    detail=f'{count} sampled {noun}; not a proof.')

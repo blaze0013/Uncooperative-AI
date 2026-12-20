@@ -6,6 +6,7 @@ import {
   getSessionReplay,
   getSessions,
   renameSession,
+  runSingleton,
 } from "./api/client";
 import { SessionSocket } from "./api/socket";
 import type { Challenge, ClientAction } from "./api/types";
@@ -13,7 +14,7 @@ import { useSession } from "./state/sessionStore";
 import ChallengePicker from "./components/ChallengePicker";
 import ScoreBar from "./components/ScoreBar";
 import HintLadder from "./components/HintLadder";
-import EditorPane from "./components/EditorPane";
+import EditorPane, { type SingletonResult } from "./components/EditorPane";
 import ChatPane from "./components/ChatPane";
 import TrapBanner from "./components/TrapBanner";
 import ReportCard from "./components/ReportCard";
@@ -31,6 +32,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [singletonResult, setSingletonResult] =
+    useState<SingletonResult | null>(null);
   const generation = useRef(0);
 
   const refreshSessions = useCallback(async () => {
@@ -46,6 +49,7 @@ export default function App() {
     const ticket = ++generation.current;
     setLoading(true);
     setPickerOpen(false);
+    setSingletonResult(null);
     socket.current?.close();
     store.setError(null);
     try {
@@ -72,6 +76,7 @@ export default function App() {
     const ticket = ++generation.current;
     setLoading(true);
     setPickerOpen(false);
+    setSingletonResult(null);
     socket.current?.close();
     store.setError(null);
     try {
@@ -152,6 +157,12 @@ export default function App() {
     }
   }, [store.state?.session_id, store.state?.score, store.state?.phase]);
 
+  useEffect(() => {
+    if (!store.error) return;
+    const timer = setTimeout(() => store.setError(null), 4000);
+    return () => clearTimeout(timer);
+  }, [store.error]);
+
   const challenge = challenges.find((c) => c.id === selected);
   const disabled =
     loading ||
@@ -165,6 +176,20 @@ export default function App() {
       store.addLearner(action.text);
     return sent;
   }
+  async function handleRunSingleton() {
+    if (!store.state) return;
+    try {
+      const res = await runSingleton(store.state.session_id, store.code);
+      setSingletonResult(res);
+    } catch (error) {
+      store.setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to run singleton check.",
+      );
+    }
+  }
+
   function message(text: string) {
     send({ type: "learner_message", text, code: store.code });
   }
@@ -305,6 +330,7 @@ export default function App() {
         {store.state && (
           <HintLadder
             hints={store.state.hint_ladder}
+            score={store.state.score}
             onRequest={(level) => send({ type: "hint_request", level })}
             disabled={disabled}
           />
@@ -317,11 +343,13 @@ export default function App() {
                 entry={store.entry}
                 code={store.code}
                 repair={store.repair}
+                singletonResult={singletonResult}
                 onChange={store.setCode}
-                onRun={() => message("it works for a singleton")}
-                onSubmit={() =>
-                  send({ type: "submit_repair", code: store.code })
-                }
+                onRun={() => void handleRunSingleton()}
+                onSubmit={() => {
+                  setSingletonResult(null);
+                  send({ type: "submit_repair", code: store.code });
+                }}
                 disabled={disabled}
               />
               <ChatPane

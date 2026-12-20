@@ -12,6 +12,7 @@ def test_score_table_and_floor() -> None:
     assert apply(15, 'caught') == (30, 15)
     assert apply(30, 'fell_for') == (20, -10)
     assert apply(20, 'REFUTED') == (15, -5)
+    assert apply(20, 'REFUTED', False) == (20, 0)
     assert apply(20, 'INCONCLUSIVE') == (20, 0)
     assert apply(20, 'recovery') == (25, 5)
 

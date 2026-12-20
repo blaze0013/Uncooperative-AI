@@ -1,5 +1,6 @@
 import type {
   Challenge,
+  Json,
   SessionReplay,
   SessionResponse,
   SessionSummary,
@@ -43,3 +44,13 @@ export const deleteSession = (id: string) =>
   request<{ deleted: boolean; id: string }>(`/api/sessions/${id}`, {
     method: "DELETE",
   });
+
+export const runSingleton = (id: string, code: string) =>
+  request<{ input: Json; output: Json; error: string | null }>(
+    `/api/sessions/${id}/run_singleton`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    },
+  );

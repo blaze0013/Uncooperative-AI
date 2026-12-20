@@ -164,6 +164,10 @@ class RenameSession(StrictModel):
     title: str = Field(min_length=1, max_length=120)
 
 
+class RunSingletonRequest(StrictModel):
+    code: str = Field(max_length=20000)
+
+
 class ServerEvent(StrictModel):
     type: Literal['ai_message', 'learner_message', 'evidence', 'state', 'hint', 'trap', 'trap_result',
                   'repair_result', 'report', 'error']

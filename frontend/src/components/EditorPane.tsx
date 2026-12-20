@@ -1,12 +1,19 @@
 import Editor from "@monaco-editor/react";
-import type { Challenge, Repair } from "../api/types";
+import type { Challenge, Json, Repair } from "../api/types";
 import Icon from "./Icon";
+
+export interface SingletonResult {
+  input: Json;
+  output: Json;
+  error: string | null;
+}
 
 export default function EditorPane({
   challenge,
   entry,
   code,
   repair,
+  singletonResult,
   onChange,
   onRun,
   onSubmit,
@@ -16,6 +23,7 @@ export default function EditorPane({
   entry: string;
   code: string;
   repair: Repair | null;
+  singletonResult: SingletonResult | null;
   onChange: (code: string) => void;
   onRun: () => void;
   onSubmit: () => void;
@@ -130,6 +138,20 @@ export default function EditorPane({
                   : `Failing categories: ${repair.category_failures.join(", ").replaceAll("_", " ")}.`}
               </p>
               <small>{repair.hint_question}</small>
+            </div>
+          ) : singletonResult ? (
+            <div
+              className={`repair-result ${singletonResult.error ? "failed" : "passed"}`}
+              data-testid="singleton-console-result"
+            >
+              <strong>
+                Singleton run: {entry}({JSON.stringify(singletonResult.input)})
+              </strong>
+              <p>
+                {singletonResult.error
+                  ? `Raised ${singletonResult.error}`
+                  : `Returned ${JSON.stringify(singletonResult.output)}`}
+              </p>
             </div>
           ) : (
             <p className="console-idle">

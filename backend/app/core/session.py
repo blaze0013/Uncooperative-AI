@@ -83,9 +83,11 @@ class Session:
 
     def emit(self, kind: str, payload: dict) -> dict:
         guarded = dict(payload)
-        for field in ('text', 'statement', 'reveal', 'hint_question', 'detail'):
-            if isinstance(guarded.get(field), str):
-                guarded[field] = safe(guarded[field], self.challenge)
+        skip_guard = kind == 'ai_message' and guarded.get('kind') == 'debrief' and self.phase == 'DEBRIEF'
+        if not skip_guard:
+            for field in ('text', 'statement', 'reveal', 'hint_question', 'detail'):
+                if isinstance(guarded.get(field), str):
+                    guarded[field] = safe(guarded[field], self.challenge)
         self.server_seq += 1
         event = ServerEvent(type=kind, seq=self.server_seq, state_version=self.version,
                             payload=guarded).model_dump(mode='json')
@@ -141,7 +143,7 @@ class Session:
             self.score, evidence.score_delta = apply(self.score, evidence.verdict.value, distinct)
             if distinct and evidence.verdict != Verdict.INCONCLUSIVE:
                 self.claims.add(identity)
-            if evidence.verdict == Verdict.REFUTED or evidence.verdict == Verdict.SUPPORTED and distinct:
+            if distinct and evidence.verdict in (Verdict.SUPPORTED, Verdict.REFUTED):
                 self.observe(evidence.verdict == Verdict.SUPPORTED, claim.family)
             self.emit('evidence', {**evidence.model_dump(mode='json'), 'claim_hash': identity,
                                     'distinct': distinct, 'repeated': repeated})
@@ -203,7 +205,14 @@ class Session:
         if result.passed:
             self.phase = 'DEBRIEF'
             self.emit('state', self.public())
-            self.emit('ai_message', {'kind': 'debrief', 'text': debrief(self.challenge)})
+            mattered = [
+                e['payload']['claim']['claim_text']
+                for e in self.events
+                if e['type'] == 'evidence'
+                and e['payload'].get('verdict') in ('SUPPORTED', 'REFUTED')
+                and isinstance(e['payload'].get('claim'), dict)
+            ]
+            self.emit('ai_message', {'kind': 'debrief', 'text': debrief(self.challenge, mattered)})
             self.phase = 'REPORT'
             self.persist()
             self.emit('report', self.report())

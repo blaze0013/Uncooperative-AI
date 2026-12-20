@@ -1,9 +1,12 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from app.challenges import load_challenges
+from app.core.domains import build_cases
 from app.core.leak_guard import safe
 from app.core.session import Session
-from app.schemas import CreateSession, RenameSession
+from app.runner.base import RunRequest
+from app.runner.subprocess_runner import SubprocessRunner
+from app.schemas import CreateSession, Domain, RenameSession, RunSingletonRequest
 
 router = APIRouter(prefix='/api')
 
@@ -132,3 +135,24 @@ def delete_session(session_id: str, request: Request) -> dict:
 @router.get('/sessions/{session_id}/report')
 def report(session_id: str, request: Request) -> dict:
     return get_session(request, session_id).report()
+
+
+@router.post('/sessions/{session_id}/run_singleton')
+def run_singleton(session_id: str, body: RunSingletonRequest, request: Request) -> dict:
+    session = get_session(request, session_id)
+    cases = build_cases(Domain(classes=['singleton'], max_cases=1), session.challenge)[:1]
+    result = SubprocessRunner().run_cases(
+        RunRequest(code=body.code, entry_fn=session.challenge.entry_fn, cases=cases)
+    )
+    if result.infra_error or not result.cases:
+        return {
+            'input': cases[0][0] if cases and len(cases[0]) == 1 else (cases[0] if cases else [7]),
+            'output': None,
+            'error': result.infra_error or 'Execution failed.',
+        }
+    case = result.cases[0]
+    return {
+        'input': case.input[0] if len(case.input) == 1 else case.input,
+        'output': case.output,
+        'error': case.error,
+    }

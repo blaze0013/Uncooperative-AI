@@ -105,10 +105,19 @@ test("normal session denies a skipped hint and can switch challenges", async ({
 }) => {
   await page.goto("/");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("hint-step-3")).toContainText(
+    "Unlock level 2 first",
+  );
   await page.getByTestId("hint-step-3").click();
   await expect(page.locator(".error-banner")).toContainText(
     "Unlock hints in order",
   );
+  await page.getByTestId("test-singleton").click();
+  await expect(page.getByTestId("singleton-console-result")).toContainText(
+    "IndexError",
+  );
+  await expect(page.locator(".score-bar strong").first()).toContainText("0");
+  await expect(page.locator(".evidence")).toHaveCount(0);
   await page.getByLabel("Choose a challenge").selectOption("average");
   await expect(page.locator(".challenge-brief")).toContainText(
     "arithmetic mean",

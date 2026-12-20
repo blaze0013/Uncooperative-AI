@@ -300,8 +300,13 @@ main {
   color: var(--accent);
 }
 
-/* Error banner */
+/* Error toast overlay (pinned top-right, no layout shift) */
 .error-banner {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  z-index: 80;
+  max-width: min(420px, calc(100vw - 32px));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -313,6 +318,7 @@ main {
   color: #991B1B;
   font-size: 13px;
   font-weight: 500;
+  box-shadow: var(--shadow-card);
 }
 
 .error-banner button {
