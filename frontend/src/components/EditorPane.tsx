@@ -1,10 +1,12 @@
 import Editor from "@monaco-editor/react";
-import type { Challenge } from "../api/types";
+import type { Challenge, Repair } from "../api/types";
 import Icon from "./Icon";
+
 export default function EditorPane({
   challenge,
   entry,
   code,
+  repair,
   onChange,
   onRun,
   onSubmit,
@@ -13,20 +15,25 @@ export default function EditorPane({
   challenge: Challenge;
   entry: string;
   code: string;
+  repair: Repair | null;
   onChange: (code: string) => void;
   onRun: () => void;
   onSubmit: () => void;
   disabled: boolean;
 }) {
   return (
-    <section className="panel editor-panel">
-      <div className="panel-heading">
-        <div>
-          <Icon name="code" />
-          <strong>The code</strong>
-          <span className="subtle">Make your case.</span>
+    <section className="panel editor-panel card-surface">
+      <div className="editor-topbar">
+        <div className="editor-dots" aria-hidden="true">
+          <span className="dot red" />
+          <span className="dot amber" />
+          <span className="dot green" />
         </div>
-        <span className="language-dot">Python 3</span>
+        <span className="filename-chip" title={`Entry function: ${entry}()`}>
+          <Icon name="code" size={13} />
+          repair.py
+        </span>
+        <span className="language-pill">PYTHON 3</span>
       </div>
       <div className="challenge-brief">
         <span className="eyebrow">THE OBJECTIVE</span>
@@ -40,43 +47,45 @@ export default function EditorPane({
           </span>
         </div>
       </div>
-      <div className="file-tab">
-        <span>
-          <span className="python-mark">Py</span>
-          {entry}.py <i>●</i>
-        </span>
-        <small>YOUR WORKSPACE</small>
-      </div>
       <div className="monaco-wrap">
         <Editor
           height="100%"
           language="python"
-          theme="vs-dark"
+          theme="inquisitor-cream"
           value={code}
           onChange={(value) => onChange(value ?? "")}
           loading={
             <div className="editor-loading">Loading your workspace…</div>
           }
           beforeMount={(monaco) =>
-            monaco.editor.defineTheme("inquisitor", {
-              base: "vs-dark",
+            monaco.editor.defineTheme("inquisitor-cream", {
+              base: "vs",
               inherit: true,
-              rules: [],
+              rules: [
+                { token: "keyword", foreground: "C2410C", fontStyle: "bold" },
+                { token: "string", foreground: "15803D" },
+                { token: "number", foreground: "B45309" },
+                { token: "comment", foreground: "8C827A", fontStyle: "italic" },
+              ],
               colors: {
-                "editor.background": "#15181b",
-                "editorLineNumber.foreground": "#4d555d",
-                "editor.lineHighlightBackground": "#1a1e22",
-                "editor.selectionBackground": "#3b3930",
+                "editor.background": "#FFFDF9",
+                "editor.foreground": "#2B2623",
+                "editorLineNumber.foreground": "#B3A89E",
+                "editorLineNumber.activeForeground": "#F97316",
+                "editor.lineHighlightBackground": "#FBF4EA",
+                "editor.selectionBackground": "#FDE6CE",
+                "editorCursor.foreground": "#F97316",
               },
             })
           }
-          onMount={(_, monaco) => monaco.editor.setTheme("inquisitor")}
+          onMount={(_, monaco) => monaco.editor.setTheme("inquisitor-cream")}
           options={{
-            fontSize: 14,
-            lineHeight: 25,
-            fontFamily: 'Consolas, "Courier New", monospace',
+            fontSize: 13.5,
+            lineHeight: 24,
+            fontFamily:
+              '"JetBrains Mono", Consolas, "Courier New", monospace',
             minimap: { enabled: false },
-            padding: { top: 23 },
+            padding: { top: 18, bottom: 12 },
             scrollBeyondLastLine: false,
             automaticLayout: true,
             tabSize: 4,
@@ -87,14 +96,52 @@ export default function EditorPane({
           }}
         />
       </div>
+      <div className="console-box" data-testid="editor-console">
+        <div className="console-header">
+          <span>
+            <Icon name="terminal" size={13} />
+            CONSOLE
+          </span>
+          <small>
+            {repair
+              ? repair.passed
+                ? "ALL CHECKS PASSED"
+                : "CHECK FAILED"
+              : `Entry: ${entry}()`}
+          </small>
+        </div>
+        {repair ? (
+          <div
+            className={`repair-result ${repair.passed ? "passed" : "failed"}`}
+          >
+            <strong>
+              {repair.passed
+                ? "Repair verified. Nicely reasoned."
+                : "The repair needs another look."}
+            </strong>
+            <p>
+              {repair.passed
+                ? "All hidden and regression checks passed."
+                : `Failing categories: ${repair.category_failures.join(", ").replaceAll("_", " ")}.`}
+            </p>
+            <small>{repair.hint_question}</small>
+          </div>
+        ) : (
+          <p className="console-idle">
+            Edit <code>{entry}()</code> above, test a singleton claim, or click{" "}
+            <strong>Submit Repair</strong> to run hidden + regression checks.
+          </p>
+        )}
+      </div>
       <div className="editor-footer">
         <span>
           <span className="tiny-dot" />
           Changes stay in your workspace
         </span>
-        <div>
+        <div className="editor-actions">
           <button
             className="button ghost"
+            data-testid="test-singleton"
             onClick={onRun}
             disabled={disabled}
             title="Test whether the current code handles a singleton input without an exception"
@@ -104,10 +151,11 @@ export default function EditorPane({
           </button>
           <button
             className="button primary"
+            data-testid="submit-repair"
             onClick={onSubmit}
             disabled={disabled}
           >
-            Submit repair
+            Submit Repair
             <Icon name="arrow" size={16} />
           </button>
         </div>

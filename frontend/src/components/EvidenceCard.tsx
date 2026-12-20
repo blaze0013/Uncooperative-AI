@@ -1,11 +1,21 @@
 import type { Evidence } from "../api/types";
 import Icon from "./Icon";
-export default function EvidenceCard({ evidence }: { evidence: Evidence }) {
+
+export default function EvidenceCard({
+  evidence,
+  isLatest = false,
+}: {
+  evidence: Evidence;
+  isLatest?: boolean;
+}) {
   const c = evidence.counterexample;
   return (
-    <article className={`evidence ${evidence.verdict.toLowerCase()}`}>
+    <article
+      className={`evidence card-animate ${evidence.verdict.toLowerCase()}${isLatest ? " newest" : ""}`}
+      data-testid={`evidence-card-${evidence.verdict.toLowerCase()}`}
+    >
       <div className="evidence-heading">
-        <span>
+        <span className="evidence-verdict">
           <span className="verdict-icon">
             {evidence.verdict === "SUPPORTED" ? (
               <Icon name="check" size={12} />
@@ -16,14 +26,21 @@ export default function EvidenceCard({ evidence }: { evidence: Evidence }) {
             )}
           </span>
           {evidence.verdict}
+          {isLatest && (
+            <span className="evidence-sparkle" aria-hidden="true">
+              <Icon name="spark" size={12} />
+            </span>
+          )}
         </span>
-        <small>
+        <span
+          className={`score-badge ${evidence.score_delta > 0 ? "pos" : evidence.score_delta < 0 ? "neg" : "neutral"}`}
+        >
           {evidence.score_delta > 0
             ? `+${evidence.score_delta} credibility`
             : evidence.score_delta < 0
               ? `${evidence.score_delta} credibility`
               : "No score change"}
-        </small>
+        </span>
       </div>
       <p>{evidence.detail}</p>
       {c && (
@@ -32,7 +49,7 @@ export default function EvidenceCard({ evidence }: { evidence: Evidence }) {
             <small>COUNTEREXAMPLE</small>
             <code>{JSON.stringify(c.input)}</code>
           </div>
-          <span>→</span>
+          <span className="ce-arrow">→</span>
           <code className="result">{c.error ?? JSON.stringify(c.output)}</code>
         </div>
       )}

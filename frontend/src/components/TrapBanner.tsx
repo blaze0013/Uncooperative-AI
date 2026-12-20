@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Icon from "./Icon";
+
 export default function TrapBanner({
   statement,
   onRespond,
@@ -12,16 +13,17 @@ export default function TrapBanner({
   const [evidence, setEvidence] = useState("");
   const [open, setOpen] = useState(false);
   return (
-    <aside className="trap-banner">
+    <aside className="trap-banner card-animate" data-testid="trap-banner">
       <div className="eyebrow">
-        <Icon name="shield" size={14} />
-        QUESTION EVERYTHING. INCLUDING ME.
+        <Icon name="shieldMagnifier" size={15} />
+        QUESTION EVERYTHING · INCLUDING ME
       </div>
       <p>“{statement}”</p>
       {open && (
         <label className="trap-input">
           <span>Your counter-evidence</span>
           <input
+            data-testid="trap-evidence-input"
             aria-label="Evidence against the assertion"
             value={evidence}
             maxLength={1000}
@@ -32,19 +34,30 @@ export default function TrapBanner({
       )}
       <div className="trap-actions">
         <button
-          className="button amber"
+          className="button primary"
+          data-testid="trap-challenge"
           disabled={disabled || (open && !evidence.trim())}
           onClick={() =>
             open ? onRespond("challenge", evidence) : setOpen(true)
           }
         >
-          {open ? "Test my evidence" : "Challenge with evidence"}
+          {open ? "Test my evidence" : "Challenge with Evidence"}
           <Icon name="arrow" size={14} />
         </button>
-        <button disabled={disabled} onClick={() => onRespond("agree", "")}>
+        <button
+          className="button secondary"
+          data-testid="trap-agree"
+          disabled={disabled}
+          onClick={() => onRespond("agree", "")}
+        >
           Agree
         </button>
-        <button disabled={disabled} onClick={() => onRespond("ignore", "")}>
+        <button
+          className="button secondary"
+          data-testid="trap-ignore"
+          disabled={disabled}
+          onClick={() => onRespond("ignore", "")}
+        >
           Ignore
         </button>
       </div>

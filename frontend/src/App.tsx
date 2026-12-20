@@ -9,7 +9,6 @@ import HintLadder from "./components/HintLadder";
 import EditorPane from "./components/EditorPane";
 import ChatPane from "./components/ChatPane";
 import TrapBanner from "./components/TrapBanner";
-import RepairResult from "./components/RepairResult";
 import ReportCard from "./components/ReportCard";
 import DemoToggle from "./components/DemoToggle";
 import Icon from "./components/Icon";
@@ -119,34 +118,29 @@ export default function App() {
     <div className="app-shell">
       <header className="app-header">
         <a className="brand" href="/" aria-label="The Inquisitor home">
-          <span className="brand-mark">◇</span>
-          <span>
-            the inquisitor<span className="brand-period">.</span>
+          <span className="brand-mark">
+            <Icon name="shieldMagnifier" size={22} />
           </span>
-          <small>LAB</small>
+          <span className="brand-copy">
+            <strong>The Inquisitor</strong>
+            <small>Stop getting answers. Start earning them.</small>
+          </span>
         </a>
-        <nav>
-          <span className="nav-active">
-            <Icon name="code" size={15} />
-            Workspace
+        <div className="header-right">
+          <span className={`connection ${store.connection}`}>
+            <span />
+            {store.connection === "online"
+              ? "Connected"
+              : store.connection === "connecting"
+                ? "Connecting"
+                : "Offline"}
           </span>
-          <a
-            href="https://www.python.org/doc/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Icon name="book" size={15} />
-            Python docs<small>↗</small>
-          </a>
-        </nav>
-        <span className={`connection ${store.connection}`}>
-          <span />
-          {store.connection === "online"
-            ? "Connected"
-            : store.connection === "connecting"
-              ? "Connecting"
-              : "Offline"}
-        </span>
+          <ScoreBar
+            score={store.state?.score ?? 0}
+            tokens={store.state?.tokens ?? 8}
+            unlockedLevel={store.state?.unlocked_level ?? 0}
+          />
+        </div>
       </header>
       <main>
         <div className="page-intro">
@@ -162,13 +156,6 @@ export default function App() {
               next breakthrough.
             </p>
           </div>
-          <DemoToggle
-            enabled={demo}
-            onToggle={() => void start("total_off_by_one", !demo)}
-            onNext={nextDemo}
-            step={demoStep}
-            disabled={loading || store.busy}
-          />
         </div>
         {store.error && (
           <div className="error-banner" role="alert">
@@ -190,7 +177,9 @@ export default function App() {
                   challenges.findIndex((c) => c.id === selected),
                 ) + 1,
               ).padStart(2, "0")}
-              <span>/ 08</span>
+              <span>
+                / {String(challenges.length || 8).padStart(2, "0")}
+              </span>
             </span>
             <ChallengePicker
               challenges={challenges}
@@ -200,6 +189,7 @@ export default function App() {
             />
             <button
               className="reset-button"
+              data-testid="reset-challenge"
               title="Restart this challenge"
               aria-label="Restart this challenge"
               onClick={() => void start(selected, demo)}
@@ -208,9 +198,12 @@ export default function App() {
               <Icon name="reset" size={15} />
             </button>
           </div>
-          <ScoreBar
-            score={store.state?.score ?? 0}
-            tokens={store.state?.tokens ?? 8}
+          <DemoToggle
+            enabled={demo}
+            onToggle={() => void start("total_off_by_one", !demo)}
+            onNext={nextDemo}
+            step={demoStep}
+            disabled={loading || store.busy}
           />
         </section>
         {store.state && (
@@ -227,6 +220,7 @@ export default function App() {
                 challenge={challenge}
                 entry={store.entry}
                 code={store.code}
+                repair={store.repair}
                 onChange={store.setCode}
                 onRun={() => message("it works for a singleton")}
                 onSubmit={() =>
@@ -253,8 +247,7 @@ export default function App() {
                       })
                     }
                   />
-                )}{" "}
-                {store.repair && <RepairResult result={store.repair} />}
+                )}
               </ChatPane>
             </>
           ) : (

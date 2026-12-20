@@ -1,4 +1,5 @@
 import Icon from "./Icon";
+
 export default function DemoToggle({
   enabled,
   onToggle,
@@ -16,6 +17,7 @@ export default function DemoToggle({
     <div className="demo-controls">
       <button
         role="switch"
+        data-testid="demo-toggle"
         aria-checked={enabled}
         className="demo-switch"
         onClick={onToggle}
@@ -29,6 +31,7 @@ export default function DemoToggle({
       {enabled && (
         <button
           className="button demo-next"
+          data-testid="demo-next"
           onClick={onNext}
           disabled={disabled || step >= 7}
         >

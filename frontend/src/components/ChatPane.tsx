@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatItem } from "../state/sessionStore";
 import EvidenceCard from "./EvidenceCard";
 import Icon from "./Icon";
+
 export default function ChatPane({
   items,
   busy,
@@ -27,11 +28,12 @@ export default function ChatPane({
       setText("");
     }
   }
+  const lastIndex = items.length - 1;
   return (
-    <section className="panel chat-panel">
+    <section className="panel chat-panel card-surface">
       <div className="panel-heading">
-        <div>
-          <span className="mini-logo">◇</span>
+        <div className="panel-title">
+          <Icon name="shieldMagnifier" size={18} />
           <strong>The Inquisitor</strong>
         </div>
         <span className="live-label">
@@ -45,10 +47,14 @@ export default function ChatPane({
           INVESTIGATION OPENED
           <span />
         </div>
-        {items.map((item) => {
+        {items.map((item, idx) => {
+          const isLatest = idx === lastIndex;
           if (item.type === "learner")
             return (
-              <div className="chat-message learner" key={item.id}>
+              <div
+                className={`chat-message learner card-animate${isLatest ? " newest" : ""}`}
+                key={item.id}
+              >
                 <div className="message-meta">
                   YOU<span>HYPOTHESIS</span>
                 </div>
@@ -57,12 +63,22 @@ export default function ChatPane({
             );
           const event = item.event;
           if (event.type === "evidence")
-            return <EvidenceCard key={item.id} evidence={event.payload} />;
+            return (
+              <EvidenceCard
+                key={item.id}
+                evidence={event.payload}
+                isLatest={isLatest}
+              />
+            );
           if (event.type === "ai_message")
             return (
-              <div className="chat-message ai" key={item.id}>
+              <div
+                className={`chat-message ai card-animate${isLatest ? " newest" : ""}`}
+                key={item.id}
+              >
                 <div className="message-meta">
-                  <span className="mini-logo">◇</span>THE INQUISITOR
+                  <Icon name="shieldMagnifier" size={14} />
+                  THE INQUISITOR
                   {event.payload.kind === "refusal" && (
                     <span>NO SHORTCUTS</span>
                   )}
@@ -72,7 +88,10 @@ export default function ChatPane({
             );
           if (event.type === "hint")
             return (
-              <div className="hint-message" key={item.id}>
+              <div
+                className={`hint-message card-animate${isLatest ? " newest" : ""}`}
+                key={item.id}
+              >
                 <div className="eyebrow">
                   <Icon name="spark" size={13} />
                   HINT {event.payload.level} ·{" "}
@@ -85,7 +104,10 @@ export default function ChatPane({
             );
           if (event.type === "trap_result")
             return (
-              <div className="trap-result" key={item.id}>
+              <div
+                className={`trap-result card-animate${isLatest ? " newest" : ""}`}
+                key={item.id}
+              >
                 <strong>
                   {event.payload.outcome === "caught"
                     ? "Good. You questioned the tutor."
@@ -116,6 +138,7 @@ export default function ChatPane({
       <div className="composer-wrap">
         <div className="composer">
           <textarea
+            data-testid="hypothesis-input"
             aria-label="Your hypothesis"
             rows={2}
             maxLength={1000}
@@ -131,6 +154,7 @@ export default function ChatPane({
             }}
           />
           <button
+            data-testid="send-hypothesis"
             aria-label="Send hypothesis"
             onClick={submit}
             disabled={disabled || !text.trim()}

@@ -1,5 +1,13 @@
 import type { Report } from "../api/types";
 import Icon from "./Icon";
+
+const SKILL_ORDER: Array<[string, string]> = [
+  ["bounds", "Bounds"],
+  ["termination", "Termination"],
+  ["return_properties", "Return Properties"],
+  ["edge_inputs", "Edge Inputs"],
+];
+
 export default function ReportCard({
   report,
   onNext,
@@ -8,9 +16,9 @@ export default function ReportCard({
   onNext: (id: string) => void;
 }) {
   return (
-    <section className="report-card">
+    <section className="report-card card-surface card-animate" data-testid="report-card">
       <div className="eyebrow">
-        <Icon name="shield" size={15} />
+        <Icon name="shieldMagnifier" size={15} />
         YOUR INVESTIGATION, REVIEWED
       </div>
       <h2>You earned the answer.</h2>
@@ -30,19 +38,25 @@ export default function ReportCard({
         </div>
       </div>
       <div className="mastery-grid">
-        {Object.entries(report.mastery).map(([concept, m]) => (
-          <div key={concept}>
-            <div>
-              <strong>{concept.replaceAll("_", " ")}</strong>
-              <span>{m.label}</span>
+        {SKILL_ORDER.map(([key, label]) => {
+          const m = report.mastery[key] ?? {
+            p_known: 0.3,
+            observations: 0,
+            label: "Not yet assessed",
+          };
+          const pct = m.observations ? Math.round(m.p_known * 100) : 0;
+          return (
+            <div className="mastery-item" key={key}>
+              <div className="mastery-head">
+                <strong>{label}</strong>
+                <span>{m.label}</span>
+              </div>
+              <div className="mastery-track">
+                <i style={{ width: `${pct}%` }} />
+              </div>
             </div>
-            <div className="mastery-track">
-              <i
-                style={{ width: `${m.observations ? m.p_known * 100 : 0}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <details>
         <summary>Review the claims log ({report.claims.length})</summary>

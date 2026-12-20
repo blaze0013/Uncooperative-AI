@@ -1,4 +1,5 @@
 import type { Challenge } from "../api/types";
+
 export default function ChallengePicker({
   challenges,
   selected,
@@ -14,6 +15,7 @@ export default function ChallengePicker({
     <label className="challenge-picker">
       <span className="eyebrow">YOUR CHALLENGE</span>
       <select
+        data-testid="challenge-select"
         aria-label="Choose a challenge"
         value={selected}
         onChange={(e) => onChange(e.target.value)}

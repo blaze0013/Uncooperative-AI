@@ -58,7 +58,7 @@ test("offline demo through the actual editor and WebSocket", async ({
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: "Submit repair", exact: true })
+    .getByRole("button", { name: "Submit Repair", exact: true })
     .click();
   await expect(page.locator(".repair-result.failed")).toBeVisible();
   const editor = page.locator(".monaco-editor textarea").first();
@@ -72,7 +72,7 @@ test("offline demo through the actual editor and WebSocket", async ({
   for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
   await page.keyboard.press("Backspace");
   await page
-    .getByRole("button", { name: "Submit repair", exact: true })
+    .getByRole("button", { name: "Submit Repair", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "You earned the answer." }),
@@ -105,7 +105,7 @@ test("normal session denies a skipped hint and can switch challenges", async ({
 }) => {
   await page.goto("/");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "3 Evidence 25 pts · 2 ◈" }).click();
+  await page.getByTestId("hint-step-3").click();
   await expect(page.locator(".error-banner")).toContainText(
     "Unlock hints in order",
   );
