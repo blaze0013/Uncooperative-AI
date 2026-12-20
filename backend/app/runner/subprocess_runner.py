@@ -4,7 +4,7 @@ import subprocess
 import sys
 import tempfile
 
-from app.runner.base import CaseResult, RunRequest, RunResult
+from app.runner.base import RunRequest, RunResult
 from app.runner.safety import check_code
 
 

@@ -21,7 +21,9 @@ def evidence_refutes_trap(claim: ClaimSpec | None, evidence: Evidence, code: str
         return False
     false = challenge.trap.false_claim
     same_domains = bool(set(claim.domain.classes) & set(false.domain.classes))
-    opposite = claim.predicate.name == false.predicate.name and claim.predicate.negated != false.predicate.negated
+    opposite = (claim.predicate.name == false.predicate.name
+                and claim.predicate.params == false.predicate.params
+                and claim.predicate.negated != false.predicate.negated)
     observed_failure = (false.predicate.name == 'no_index_error'
                         and claim.predicate.name == 'index_within' and claim.predicate.params.get('raises'))
     # An unrelated true claim cannot earn trap points.

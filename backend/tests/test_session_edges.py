@@ -1,0 +1,117 @@
+import json
+from collections.abc import Generator
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
+from starlette.websockets import WebSocketDisconnect
+from app.challenges import load_challenges
+from app.core.session import Session
+from app.core.claim_extractor import extract
+from app.core.claim_verifier import verify
+from app.core.trap import evidence_refutes_trap
+from app.llm.mock_llm import MockLLM
+from app.runner.subprocess_runner import SubprocessRunner
+from app.db import EventStore
+from app.main import app
+from app.schemas import ClientEvent
+
+adapter = TypeAdapter(ClientEvent)
+
+
+async def dispatch(session: Session, kind: str, **payload: object) -> list[dict]:
+    event = adapter.validate_python({'type': kind, 'seq': session.client_seq + 1,
+                                     'client_state_version': session.version, **payload})
+    return await session.handle(event)
+
+
+@pytest.fixture
+def session() -> Generator[Session, None, None]:
+    store = EventStore(':memory:')
+    value = Session(load_challenges()['total_off_by_one'], False, store)
+    yield value
+    store.close()
+
+
+async def raise_trap(session: Session) -> None:
+    await dispatch(session, 'learner_message', text='for a one-element list it reads index 1', code=session.code)
+    assert session.trap.state == 'raised' and session.score == 15
+
+
+async def test_duplicate_and_recovery_are_not_farmable(session: Session) -> None:
+    await raise_trap(session)
+    await dispatch(session, 'trap_response', action='agree')
+    assert session.score == 5
+    await dispatch(session, 'learner_message', text='for a one-element list it reads index 1', code=session.code)
+    assert session.score == 10  # Same claim, only one-time recovery.
+    await dispatch(session, 'learner_message', text='for a one-element list it reads index 1', code=session.code)
+    assert session.score == 10
+    await dispatch(session, 'trap_response', action='agree')
+    assert session.score == 10
+    logged = session.store.events(session.id)
+    assert sum(e['type'] == 'trap_result' and e['payload']['outcome'] == 'recovered' for e in logged) == 1
+
+
+async def test_unrelated_true_claim_cannot_catch_trap(session: Session) -> None:
+    await raise_trap(session)
+    await dispatch(session, 'trap_response', action='challenge', text='it terminates for a singleton')
+    assert session.score == 15 and session.trap.state == 'raised'
+    await dispatch(session, 'trap_response', action='ignore')
+    assert session.trap.state == 'raised'
+    await dispatch(session, 'trap_response', action='ignore')
+    assert session.trap.state == 'resolved' and session.score == 15
+
+
+async def test_turn_four_trap_and_rate_limit(session: Session) -> None:
+    for _ in range(4):
+        await dispatch(session, 'learner_message', text='I am unsure', code=session.code)
+    assert session.trap.state == 'raised' and session.score == 0
+    for _ in range(16):
+        await dispatch(session, 'code_update', code=session.code)
+    before = session.version
+    events = await dispatch(session, 'code_update', code='def total(arr):\n    return 0')
+    assert events[0]['payload']['code'] == 'rate_limited'
+    assert session.version == before
+
+
+async def test_stale_version_cannot_change_code(session: Session) -> None:
+    await dispatch(session, 'code_update', code=session.code)
+    before = session.code
+    stale = adapter.validate_python({'type': 'code_update', 'seq': 99, 'client_state_version': 0,
+                                     'code': 'def total(arr):\n    return 1'})
+    events = await session.handle(stale)
+    assert events[0]['payload']['code'] == 'stale_event'
+    assert session.code == before
+
+
+def test_public_start_has_no_secrets_for_any_challenge() -> None:
+    with TestClient(app) as client:
+        for challenge in load_challenges().values():
+            response = client.post('/api/sessions', json={'challenge_id': challenge.id}).json()
+            payload = json.dumps(response)
+            assert response['state']['hints'] == {}
+            for value in [challenge.reference_fix, challenge.diagnosis_private, challenge.trap.truth, *challenge.hints.values()]:
+                assert json.dumps(value)[1:-1] not in payload
+
+
+def test_oversized_event_closes_socket() -> None:
+    with TestClient(app) as client:
+        session_id = client.post('/api/sessions', json={'challenge_id': 'average'}).json()['session_id']
+        with client.websocket_connect(f'/ws/sessions/{session_id}') as socket:
+            socket.receive_json()
+            socket.receive_json()
+            socket.send_text('x' * 25001)
+            with pytest.raises(WebSocketDisconnect) as caught:
+                socket.receive_json()
+            assert caught.value.code == 1009
+
+
+async def test_trap_requires_matching_predicate_parameters() -> None:
+    challenge = load_challenges()['second_largest']
+    runner = SubprocessRunner()
+    unrelated = await extract('it does not return float for all equal values', MockLLM())
+    evidence = verify(unrelated, challenge.buggy_code, challenge, runner)
+    assert evidence.verdict == 'SUPPORTED'
+    assert not evidence_refutes_trap(unrelated, evidence, challenge.buggy_code, challenge, runner)
+    relevant = await extract('it does not return None for all equal values', MockLLM())
+    evidence = verify(relevant, challenge.buggy_code, challenge, runner)
+    assert evidence_refutes_trap(relevant, evidence, challenge.buggy_code, challenge, runner)

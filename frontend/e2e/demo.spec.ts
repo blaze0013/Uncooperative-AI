@@ -97,6 +97,7 @@ test("offline demo through the actual editor and WebSocket", async ({
   );
   expect(received).not.toContain(fixture.hints["4"]);
   expect(received).not.toContain(fixture.hints["5"]);
+  expect(received).not.toContain(fixture.diagnosis_private);
 });
 
 test("normal session denies a skipped hint and can switch challenges", async ({

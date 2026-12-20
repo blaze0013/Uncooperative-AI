@@ -52,6 +52,9 @@ def build_cases(domain: Domain, challenge: Challenge, text: str = '') -> list[li
     return list(unique.values())[:domain.max_cases]
 
 
-def case_size(args: list[JsonValue]) -> tuple[int, str]:
+def case_size(args: list[JsonValue]) -> tuple[int, tuple[tuple[int, ...], ...]]:
     size = sum(len(value) if isinstance(value, list) else abs(value) if type(value) is int else 1 for value in args)
-    return size, json.dumps(args)
+    # Generated inputs contain only integer scalars and integer lists. Numeric
+    # tuples preserve lexicographic ordering, unlike serialized negative numbers.
+    numeric = tuple(tuple(value) if isinstance(value, list) else (value,) for value in args)
+    return size, numeric

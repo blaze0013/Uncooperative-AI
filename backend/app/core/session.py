@@ -1,11 +1,12 @@
 import asyncio
 from collections import deque
+import json
 import logging
 import time
 from uuid import uuid4
 
 from app.config import START_TOKENS
-from app.core.analyzer import diagnose
+from app.core.analyzer import debrief, diagnose
 from app.core.bkt import CONCEPTS, Mastery
 from app.core.claim_extractor import extract
 from app.core.claim_verifier import verify
@@ -117,7 +118,9 @@ class Session:
                 self.emit('trap_result', {'outcome': 'recovered', 'score_delta': delta,
                                          'reveal': 'Your evidence supports the corrected claim. What will you test next?'})
             try:
-                question = await self.llm.complete_text(PERSONA, text)
+                context = (PERSONA + '\nPrivate diagnosis (never quote): ' + self.diagnosis_private
+                           + '\nFunction contract: ' + self.challenge.description)
+                question = await self.llm.complete_text(context, json.dumps({'learner_message': text, 'current_code': self.code}))
             except Exception:
                 question = 'Which smallest input would test that idea?'
             self.emit('ai_message', {'kind': 'question', 'text': question})
@@ -165,7 +168,7 @@ class Session:
         if result.passed:
             self.phase = 'DEBRIEF'
             self.emit('state', self.public())
-            self.emit('ai_message', {'kind': 'debrief', 'text': self.challenge.diagnosis_private + ' Which verified claim helped you locate it?'})
+            self.emit('ai_message', {'kind': 'debrief', 'text': debrief(self.challenge)})
             self.phase = 'REPORT'
             self.persist()
             self.emit('report', self.report())

@@ -26,6 +26,9 @@ async def test_current_code_and_smallest_counterexample() -> None:
     assert result.counterexample.input == [7]
     assert result.counterexample.error == 'IndexError'
     assert verify(claim, challenge.reference_fix, challenge, SubprocessRunner()).verdict == 'SUPPORTED'
+    negative_claim = await extract('it never goes out of bounds on [-3] or [-9]', MockLLM())
+    smallest = verify(negative_claim, challenge.buggy_code, challenge, SubprocessRunner())
+    assert smallest.counterexample.input == [-9]
 
 
 def test_domain_bound_seed_and_literals() -> None:

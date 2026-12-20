@@ -1,5 +1,4 @@
 from typing import Protocol
-from pydantic import JsonValue
 
 
 class LLM(Protocol):

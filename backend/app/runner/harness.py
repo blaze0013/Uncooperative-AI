@@ -108,7 +108,10 @@ def main() -> None:
         except (ValueError, TypeError, RecursionError):
             result.update(output=None, second_output=None, error='OutputLimit')
         results.append(result)
-    sys.stdout.write(json.dumps({'cases': results, 'infra_error': None}, allow_nan=False) + '\n')
+    encoded = json.dumps({'cases': results, 'infra_error': None}, allow_nan=False)
+    if len(encoded) > 65536:
+        encoded = json.dumps({'cases': [], 'infra_error': 'OutputLimit'})
+    sys.stdout.write(encoded + '\n')
 
 
 if __name__ == '__main__':

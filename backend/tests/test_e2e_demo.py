@@ -1,10 +1,11 @@
 import json
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketTestSession
 from app.main import app
 from app.challenges import load_challenges
 
 
-def receive_turn(socket) -> list[dict]:
+def receive_turn(socket: WebSocketTestSession) -> list[dict]:
     events = []
     while True:
         event = socket.receive_json()
@@ -26,7 +27,7 @@ def test_demo_and_no_secrets() -> None:
             version = 0
             sequence = 0
 
-            def send(kind: str, **payload) -> list[dict]:
+            def send(kind: str, **payload: object) -> list[dict]:
                 nonlocal version, sequence
                 sequence += 1
                 socket.send_json({'type': kind, 'seq': sequence, 'client_state_version': version, **payload})
@@ -67,6 +68,7 @@ def test_demo_and_no_secrets() -> None:
             assert forbidden not in public
         assert challenge.reference_fix not in public
         assert json.dumps(challenge.reference_fix)[1:-1] not in public
+        assert challenge.diagnosis_private not in public
         assert challenge.hints['4'] not in public
         assert challenge.hints['5'] not in public
         assert [e['seq'] for e in all_events] == sorted(set(e['seq'] for e in all_events))
