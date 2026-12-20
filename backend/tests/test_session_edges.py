@@ -304,3 +304,21 @@ def test_debrief_only_after_pass_and_ends_without_question() -> None:
             assert 'it never goes out of bounds' in text
             assert '?' not in text
             assert challenge.reference_fix not in text
+
+
+async def test_pass_without_supported_claim_and_inconclusive_mastery(session: Session) -> None:
+    await dispatch(session, 'learner_message', text='I am unsure', code=session.code)
+    fail_events = await dispatch(session, 'submit_repair', code=session.code)
+    assert any(e['type'] == 'repair_result' and not e['payload']['passed'] for e in fail_events)
+    pass_events = await dispatch(session, 'submit_repair', code=session.challenge.reference_fix)
+    repair_ev = next(e for e in pass_events if e['type'] == 'repair_result')
+    assert repair_ev['payload']['passed'] is True
+    assert repair_ev['payload']['hint_question'] == ''
+    assert repair_ev['payload']['evidence_backed'] is False
+
+    rep = session.report()
+    assert rep['evidence_backed'] is False
+    assert rep['mastery']['bounds']['label'] == 'Not yet assessed'
+    assert rep['mastery']['bounds']['observations'] == 0
+    assert all('total()' in chip for chip in rep['keep_questioning'])
+    assert all('average' not in chip.lower() and 'factorial' not in chip.lower() for chip in rep['keep_questioning'])

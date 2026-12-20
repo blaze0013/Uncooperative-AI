@@ -106,17 +106,20 @@ export interface Report {
   score: number;
   tokens_spent: number;
   attempts: number;
+  evidence_backed?: boolean;
   mastery: Record<
     string,
     { p_known: number; observations: number; label: string }
   >;
   claims: Evidence[];
+  keep_questioning?: string[];
   recommended_next: { id: string; title: string }[];
 }
 export interface Repair {
   passed: boolean;
   category_failures: string[];
   hint_question: string;
+  evidence_backed?: boolean;
   syntax_error?: boolean;
   syntax_error_line?: number | null;
 }

@@ -418,12 +418,7 @@ export default function App() {
             </div>
           )}
         </div>
-        {store.report && (
-          <ReportCard
-            report={store.report}
-            onNext={(id) => void start(id, false)}
-          />
-        )}
+        {store.report && <ReportCard report={store.report} />}
         <footer className="page-footer">
           <span>
             STOP GETTING ANSWERS. <strong>START EARNING THEM.</strong>

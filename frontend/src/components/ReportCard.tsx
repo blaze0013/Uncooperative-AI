@@ -9,17 +9,18 @@ const SKILL_ORDER: Array<[string, string]> = [
   ["edge_inputs", "Edge Inputs"],
 ];
 
-export default function ReportCard({
-  report,
-  onNext,
-}: {
-  report: Report;
-  onNext: (id: string) => void;
-}) {
+export default function ReportCard({ report }: { report: Report }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
+  const hasSupported =
+    report.evidence_backed !== undefined
+      ? report.evidence_backed
+      : report.claims.some((c) => c.verdict === "SUPPORTED") &&
+        report.score > 0;
+  const chips =
+    report.keep_questioning ?? report.recommended_next.map((c) => c.title);
   return (
     <section
       ref={ref}
@@ -30,8 +31,12 @@ export default function ReportCard({
         <Icon name="shieldMagnifier" size={15} />
         YOUR INVESTIGATION, REVIEWED
       </div>
-      <h2>You earned the answer.</h2>
-      <p>A snapshot of your reasoning, based on the evidence you tested.</p>
+      <h2>{hasSupported ? "You earned the answer." : "Repair verified."}</h2>
+      <p>
+        {hasSupported
+          ? "A snapshot of your reasoning, based on the evidence you tested."
+          : "You solved it without a tested hypothesis, so there is little evidence to review."}
+      </p>
       <div className="report-stats">
         <div>
           <strong>{report.score}</strong>
@@ -78,11 +83,10 @@ export default function ReportCard({
       </details>
       <div className="next-challenges">
         <span className="eyebrow">KEEP QUESTIONING</span>
-        {report.recommended_next.map((c) => (
-          <button onClick={() => onNext(c.id)} key={c.id}>
-            {c.title}
-            <Icon name="arrow" size={15} />
-          </button>
+        {chips.map((label) => (
+          <span className="keep-questioning-chip" key={label}>
+            {label}
+          </span>
         ))}
       </div>
     </section>

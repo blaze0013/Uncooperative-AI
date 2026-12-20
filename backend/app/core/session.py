@@ -200,8 +200,16 @@ class Session:
         result = await asyncio.to_thread(validate_patch, code, self.challenge, self.runner)
         if not result.passed or self.attempts == 1:
             self.observe(result.passed)
-        self.emit('repair_result', {**result.model_dump(), 'hint_question':
-                  'What evidence explains why this repair holds?' if result.passed else 'Which boundary case could still contradict your repair?'})
+        has_supported = any(
+            e['type'] == 'evidence' and e['payload'].get('verdict') == 'SUPPORTED'
+            for e in self.events
+        )
+        evidence_backed = has_supported and self.score > 0
+        self.emit('repair_result', {
+            **result.model_dump(),
+            'evidence_backed': evidence_backed,
+            'hint_question': '' if result.passed else 'Which boundary case could still contradict your repair?',
+        })
         if result.passed:
             self.phase = 'DEBRIEF'
             self.emit('state', self.public())
