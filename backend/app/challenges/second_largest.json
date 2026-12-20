@@ -1,0 +1,124 @@
+{
+  "id": "second_largest",
+  "title": "Second is not always distinct",
+  "difficulty": 2,
+  "description": "Return the second-largest distinct value. Return None if fewer than two distinct values exist.",
+  "entry_fn": "second_largest",
+  "buggy_code": "def second_largest(arr):\n    values = sorted(arr)\n    if len(values) < 2:\n        return None\n    return values[-2]\n",
+  "reference_fix": "def second_largest(arr):\n    values = sorted(set(arr))\n    if len(values) < 2:\n        return None\n    return values[-2]\n",
+  "concepts": [
+    "return_properties"
+  ],
+  "bug_tags": [
+    "second_largest"
+  ],
+  "diagnosis_private": "Sorting without removing duplicates confuses position with distinct rank.",
+  "opening_question": "Do two positions always represent two distinct values?",
+  "input_spec": {
+    "arg_types": [
+      "list[int]"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        [
+          1,
+          3,
+          3
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          2,
+          2
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": null
+    },
+    {
+      "args": [
+        [
+          5
+        ]
+      ],
+      "expected": null
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        [
+          1,
+          4,
+          2
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        [
+          -3,
+          -1,
+          -2
+        ]
+      ],
+      "expected": -2
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "return_properties"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "What does distinct mean in this contract?",
+    "2": "Can two different positions contain the same ranked value?",
+    "3": "Trace two equal elements. Is there a second distinct value?",
+    "4": "What information is retained when values are sorted?",
+    "5": "How could the ranking operate on distinct values?"
+  },
+  "trap": {
+    "statement": "For two equal inputs there is no second distinct value, so the function returns None.",
+    "false_claim": {
+      "claim_text": "For two equal inputs there is no second distinct value, so the function returns None.",
+      "family": "return_property",
+      "predicate": {
+        "name": "returns_type",
+        "params": {
+          "type": "NoneType"
+        }
+      },
+      "domain": {
+        "classes": [
+          "all_equal"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "For repeated maximum values, a second position need not be a second distinct value.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "sorted(set(arr))"
+  ]
+}

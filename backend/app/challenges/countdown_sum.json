@@ -1,0 +1,105 @@
+{
+  "id": "countdown_sum",
+  "title": "Counting away from zero",
+  "difficulty": 1,
+  "description": "Sum the positive integers from n down to 1. Return 0 when n is zero or negative.",
+  "entry_fn": "countdown_sum",
+  "buggy_code": "def countdown_sum(n):\n    total = 0\n    while n != 0:\n        total += n\n        n -= 1\n    return total\n",
+  "reference_fix": "def countdown_sum(n):\n    total = 0\n    while n > 0:\n        total += n\n        n -= 1\n    return total\n",
+  "concepts": [
+    "termination"
+  ],
+  "bug_tags": [
+    "countdown_sum"
+  ],
+  "diagnosis_private": "Negative input decreases indefinitely instead of skipping the loop.",
+  "opening_question": "Does a negative counter move toward zero or away from it?",
+  "input_spec": {
+    "arg_types": [
+      "int"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        -1
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        -4
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        3
+      ],
+      "expected": 6
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": 15
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "termination"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "Which direction does the counter move?",
+    "2": "Does each input move toward the stopping condition?",
+    "3": "Trace the first few counter values for a negative input.",
+    "4": "Compare the while condition with the direction of the update.",
+    "5": "How could the loop condition reflect the positive-input contract?"
+  },
+  "trap": {
+    "statement": "Every integer counter eventually reaches zero in this loop.",
+    "false_claim": {
+      "claim_text": "Every integer counter eventually reaches zero in this loop.",
+      "family": "termination",
+      "predicate": {
+        "name": "no_timeout",
+        "params": {}
+      },
+      "domain": {
+        "classes": [
+          "negatives"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "A negative counter keeps decreasing, so it never reaches zero.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "while n > 0:"
+  ]
+}

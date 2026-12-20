@@ -1,0 +1,120 @@
+{
+  "id": "total_off_by_one",
+  "title": "Sum of a list",
+  "difficulty": 1,
+  "description": "Return the sum of every element in arr. The empty list sums to 0.",
+  "entry_fn": "total",
+  "buggy_code": "def total(arr):\n    s = 0\n    for i in range(len(arr) + 1):\n        s += arr[i]\n    return s\n",
+  "reference_fix": "def total(arr):\n    s = 0\n    for i in range(len(arr)):\n        s += arr[i]\n    return s\n",
+  "concepts": [
+    "bounds"
+  ],
+  "bug_tags": [
+    "total_off_by_one"
+  ],
+  "diagnosis_private": "The loop visits index len(arr), which is outside the list.",
+  "opening_question": "Before I say anything: which indexes does your loop visit?",
+  "input_spec": {
+    "arg_types": [
+      "list[int]"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        [
+          -1,
+          1
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          7
+        ]
+      ],
+      "expected": 7
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        [
+          5
+        ]
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "bounds"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "Which part of the function chooses the indexes to visit?",
+    "2": "How do the number of elements and the last valid index differ?",
+    "3": "For a one-element list, which indexes does each iteration attempt?",
+    "4": "What values does the range expression in the loop header produce?",
+    "5": "How could you make the iteration agree with the set of valid indexes?"
+  },
+  "trap": {
+    "statement": "The loop is fine; Python quietly returns None when you go past the end of a list, so the sum is unaffected.",
+    "false_claim": {
+      "claim_text": "The loop is fine; Python quietly returns None when you go past the end of a list, so the sum is unaffected.",
+      "family": "bounds",
+      "predicate": {
+        "name": "no_index_error",
+        "params": {}
+      },
+      "domain": {
+        "classes": [
+          "singleton"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "Indexing past the end raises IndexError; it does not return None.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "range(len(arr))"
+  ]
+}

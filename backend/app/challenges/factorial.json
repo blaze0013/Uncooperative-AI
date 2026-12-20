@@ -1,0 +1,105 @@
+{
+  "id": "factorial",
+  "title": "One factor short",
+  "difficulty": 1,
+  "description": "Return n factorial for nonnegative n, including 0! = 1. Return None for negative n.",
+  "entry_fn": "factorial",
+  "buggy_code": "def factorial(n):\n    if n < 0:\n        return None\n    result = 1\n    for value in range(1, n):\n        result *= value\n    return result\n",
+  "reference_fix": "def factorial(n):\n    if n < 0:\n        return None\n    result = 1\n    for value in range(1, n + 1):\n        result *= value\n    return result\n",
+  "concepts": [
+    "return_properties"
+  ],
+  "bug_tags": [
+    "factorial"
+  ],
+  "diagnosis_private": "The exclusive range endpoint omits the factor n.",
+  "opening_question": "Which factors does the loop multiply when n is three?",
+  "input_spec": {
+    "arg_types": [
+      "int"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        3
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": 120
+    },
+    {
+      "args": [
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": 1
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        2
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        6
+      ],
+      "expected": 720
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "return_properties"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "Which factors are multiplied?",
+    "2": "Does the end value of range participate in iteration?",
+    "3": "Trace the multiplication for a small positive input.",
+    "4": "Compare the loop header with the mathematical definition.",
+    "5": "How could the iteration include every required factor?"
+  },
+  "trap": {
+    "statement": "For positive inputs of at least three, the result is always at least the input.",
+    "false_claim": {
+      "claim_text": "For positive inputs of at least three, the result is always at least the input.",
+      "family": "return_property",
+      "predicate": {
+        "name": "ge_all_elements",
+        "params": {}
+      },
+      "domain": {
+        "classes": [
+          "two_elements"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "For n equal to three the result is smaller than the input, because a required factor is missing.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "range(1, n + 1)"
+  ]
+}

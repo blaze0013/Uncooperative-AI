@@ -1,0 +1,121 @@
+{
+  "id": "average",
+  "title": "Nothing to average",
+  "difficulty": 1,
+  "description": "Return the arithmetic mean of arr. For an empty list, return 0.",
+  "entry_fn": "average",
+  "buggy_code": "def average(arr):\n    return sum(arr) / len(arr)\n",
+  "reference_fix": "def average(arr):\n    if not arr:\n        return 0\n    return sum(arr) / len(arr)\n",
+  "concepts": [
+    "edge_inputs"
+  ],
+  "bug_tags": [
+    "average"
+  ],
+  "diagnosis_private": "The empty list divides by zero instead of returning the required default.",
+  "opening_question": "What does the denominator become for an empty list?",
+  "input_spec": {
+    "arg_types": [
+      "list[int]"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          2,
+          4
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "args": [
+        [
+          -1,
+          1
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          9
+        ]
+      ],
+      "expected": 9
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "edge_inputs"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "Which input changes the meaning of the denominator?",
+    "2": "Is division defined for every possible list length?",
+    "3": "What happens before any value can be returned for an empty list?",
+    "4": "Which expression uses the size of the input?",
+    "5": "How could the empty-input contract be handled separately from ordinary averaging?"
+  },
+  "trap": {
+    "statement": "The empty list automatically produces a mean of zero.",
+    "false_claim": {
+      "claim_text": "The empty list automatically produces a mean of zero.",
+      "family": "edge_inputs",
+      "predicate": {
+        "name": "no_exception_on",
+        "params": {}
+      },
+      "domain": {
+        "classes": [
+          "empty"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "An empty list makes the denominator zero and raises ZeroDivisionError.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "if not arr:",
+    "return 0"
+  ]
+}

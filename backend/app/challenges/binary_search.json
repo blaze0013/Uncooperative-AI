@@ -1,0 +1,127 @@
+{
+  "id": "binary_search",
+  "title": "A search with no escape",
+  "difficulty": 2,
+  "description": "Given sorted arr and target, return its index or -1 if absent. Any matching index is acceptable for distinct inputs used here.",
+  "entry_fn": "binary_search",
+  "buggy_code": "def binary_search(arr, target):\n    lo, hi = 0, len(arr) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if arr[mid] == target:\n            return mid\n        if arr[mid] < target:\n            lo = mid\n        else:\n            hi = mid - 1\n    return -1\n",
+  "reference_fix": "def binary_search(arr, target):\n    lo, hi = 0, len(arr) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if arr[mid] == target:\n            return mid\n        if arr[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n",
+  "concepts": [
+    "termination"
+  ],
+  "bug_tags": [
+    "binary_search"
+  ],
+  "diagnosis_private": "Assigning lo = mid can leave the search interval unchanged.",
+  "opening_question": "What guarantees that the search interval shrinks?",
+  "input_spec": {
+    "arg_types": [
+      "list[int]",
+      "int"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        [
+          1
+        ],
+        2
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          1,
+          3
+        ],
+        3
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          1,
+          3,
+          5
+        ],
+        4
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [],
+        1
+      ],
+      "expected": -1
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        [
+          1,
+          3,
+          5
+        ],
+        3
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          1
+        ],
+        0
+      ],
+      "expected": -1
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "termination"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "Does each iteration make progress?",
+    "2": "What quantity must shrink in a search loop?",
+    "3": "Trace a singleton list when the target is larger than its element.",
+    "4": "Compare the lower-bound assignment with the midpoint.",
+    "5": "How could the next search interval exclude a candidate already ruled out?"
+  },
+  "trap": {
+    "statement": "The interval always gets smaller on every iteration.",
+    "false_claim": {
+      "claim_text": "The interval always gets smaller on every iteration.",
+      "family": "termination",
+      "predicate": {
+        "name": "no_timeout",
+        "params": {}
+      },
+      "domain": {
+        "classes": [
+          "singleton"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "The lower bound can stay unchanged, so some searches do not terminate.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "lo = mid + 1"
+  ]
+}

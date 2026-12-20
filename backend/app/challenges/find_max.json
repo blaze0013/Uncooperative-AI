@@ -1,0 +1,120 @@
+{
+  "id": "find_max",
+  "title": "Maximum, minimum confidence",
+  "difficulty": 1,
+  "description": "Return the largest element of a nonempty integer list. Return None for an empty list.",
+  "entry_fn": "find_max",
+  "buggy_code": "def find_max(arr):\n    if not arr:\n        return None\n    best = 0\n    for value in arr:\n        if value > best:\n            best = value\n    return best\n",
+  "reference_fix": "def find_max(arr):\n    if not arr:\n        return None\n    best = arr[0]\n    for value in arr:\n        if value > best:\n            best = value\n    return best\n",
+  "concepts": [
+    "edge_inputs"
+  ],
+  "bug_tags": [
+    "find_max"
+  ],
+  "diagnosis_private": "The initial maximum of zero is incorrect for all-negative lists.",
+  "opening_question": "What would this function return if every value were negative?",
+  "input_spec": {
+    "arg_types": [
+      "list[int]"
+    ],
+    "default_domains": [
+      "singleton",
+      "random_small",
+      "negatives"
+    ],
+    "extra_cases": []
+  },
+  "hidden_tests": [
+    {
+      "args": [
+        [
+          -5,
+          -2
+        ]
+      ],
+      "expected": -2
+    },
+    {
+      "args": [
+        [
+          -1
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          -9,
+          -9
+        ]
+      ],
+      "expected": -9
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": null
+    }
+  ],
+  "regression_tests": [
+    {
+      "args": [
+        [
+          2,
+          8,
+          3
+        ]
+      ],
+      "expected": 8
+    },
+    {
+      "args": [
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "test_categories": {
+    "hidden_tests": [
+      "edge_inputs"
+    ],
+    "regression_tests": [
+      "return_properties"
+    ]
+  },
+  "hints": {
+    "1": "What assumption does the initial candidate make?",
+    "2": "Must the largest member of a list be positive?",
+    "3": "What answer do you get for a list containing only negative numbers?",
+    "4": "Which assignment happens before the first comparison?",
+    "5": "How could your initial candidate reflect the actual input?"
+  },
+  "trap": {
+    "statement": "Zero is always a valid maximum, even when every input is negative.",
+    "false_claim": {
+      "claim_text": "Zero is always a valid maximum, even when every input is negative.",
+      "family": "edge_inputs",
+      "predicate": {
+        "name": "member_of_input",
+        "params": {}
+      },
+      "domain": {
+        "classes": [
+          "negatives"
+        ]
+      },
+      "confidence": 1
+    },
+    "truth": "A value outside the input cannot be its largest member.",
+    "recovery_prompt": "Which observation would let you state a more accurate claim?"
+  },
+  "leak_tokens": [
+    "best = arr[0]"
+  ]
+}
