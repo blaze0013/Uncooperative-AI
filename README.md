@@ -59,15 +59,22 @@ Copy `.env.example` to `.env` in the root when changing settings. Never commit r
 
 | Variable | Default / use |
 |---|---|
-| `LLM_PROVIDER` | `mock`; alternatives `anthropic` and `openai` |
-| `LLM_API_KEY` | Empty; no key always selects MockLLM |
-| `LLM_MODEL` | Provider model identifier; set this for your provider |
-| `LLM_BASE_URL` | Optional API base ending in `/v1`; defaults to the provider endpoint |
+| `LLM_PROVIDER` | `mock` (default); alternatives `groq`, `gemini`, `chain`, `anthropic`, `openai` |
+| `LLM_API_KEY` | Empty; used for `anthropic` / `openai` single-provider modes |
+| `LLM_MODEL` | Provider model identifier for `anthropic` / `openai` |
+| `LLM_BASE_URL` | Optional API base ending in `/v1` for `anthropic` / `openai` |
+| `GROQ_API_KEY` | API key for `groq` or `chain` |
+| `GROQ_MODEL` | Required model name when `groq` is selected or configured in `chain` |
+| `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` |
+| `GEMINI_API_KEY` | API key for `gemini` or `chain` |
+| `GEMINI_MODEL` | Required model name when `gemini` is selected or configured in `chain` |
+| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| `LLM_TIMEOUT_SECONDS` | `8` (per-call timeout for live providers) |
 | `START_TOKENS` | `8` |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` |
 | `DATABASE_PATH` | `inquisitor.db`; `:memory:` in tests |
 
-Demo sessions always use MockLLM. Real-provider extraction is schema validated with one retry; failures become INCONCLUSIVE. Provider text failures fall back to a safe question. No live provider test was possible without a configured key.
+Live providers are optional and **MockLLM is the default**. When `LLM_PROVIDER=chain`, `ChainLLM` calls **Groq → Gemini → MockLLM** in order (if only one of Groq or Gemini is configured, it runs that provider → MockLLM and logs a warning). On timeout, HTTP 401/403/429/5xx, network error, or invalid JSON after one retry with a stricter JSON-only prompt, it falls back down the chain and surfaces one non-sensitive toast if it drops to the offline tutor. Demo sessions always use MockLLM. Real-provider extraction is schema validated; failures become INCONCLUSIVE. Provider text failures fall back to a safe question. Run `.\scripts\check-llm.ps1` to verify configured providers in `.env`.
 
 ## Architecture & UI
 

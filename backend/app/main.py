@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import FRONTEND_ORIGIN, PROVIDER
+from app.config import FRONTEND_ORIGIN, PROVIDER, validate_llm_config
 from app.api.rest import router as rest_router
 from app.api.ws import router as ws_router
 from app.db import EventStore
@@ -11,6 +11,7 @@ from app.db import EventStore
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    validate_llm_config()
     app.state.sessions = {}
     app.state.store = EventStore()
     yield

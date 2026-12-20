@@ -275,6 +275,11 @@ export default function App() {
                 ? "Connecting"
                 : "Offline"}
           </span>
+          {store.state?.provider && (
+            <span className="provider-pill" data-testid="provider-badge">
+              {store.state.provider}
+            </span>
+          )}
           <ScoreBar
             score={store.state?.score ?? 0}
             tokens={store.state?.tokens ?? 8}

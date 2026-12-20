@@ -6,7 +6,7 @@ import re
 import time
 from uuid import uuid4
 
-from app.config import START_TOKENS
+from app.config import PROVIDER, START_TOKENS
 from app.core.analyzer import debrief, diagnose
 from app.core.bkt import CONCEPTS, Mastery
 from app.core.claim_extractor import extract
@@ -71,6 +71,7 @@ class Session:
         self.rates: deque[float] = deque()
         self.lock = asyncio.Lock()
         self.llm, self.runner = get_llm(demo_mode), SubprocessRunner()
+        self._provider_notice_sent = False
         self.phase = 'DIAGNOSING'
         self.diagnosis_private = diagnose(challenge)
         self.phase = 'INQUIRY'
@@ -95,6 +96,14 @@ class Session:
         logger.info('{"session_id":"%s","seq":%d,"type":"%s"}', self.id, self.server_seq, kind)
         return event
 
+    def provider_name(self) -> str:
+        if self.demo_mode:
+            return 'mock'
+        active = getattr(self.llm, 'active_provider', None)
+        if isinstance(active, str) and active:
+            return active
+        return PROVIDER
+
     def public(self) -> dict:
         return {'session_id': self.id, 'challenge_id': self.challenge.id, 'phase': self.phase,
                 'score': self.score, 'tokens': self.tokens, 'unlocked_level': self.unlocked_level,
@@ -102,6 +111,7 @@ class Session:
                 'hint_ladder': ladder(self.score, self.tokens, self.unlocked_level),
                 'demo_mode': self.demo_mode, 'attempts': self.attempts,
                 'trap_state': self.trap.state,
+                'provider': self.provider_name(),
                 'hints': {str(level): safe(self.challenge.hints[str(level)], self.challenge)
                           for level in range(1, self.unlocked_level + 1)}}
 
@@ -260,6 +270,9 @@ class Session:
                     await self.submit_repair(event.code)
                 elif event.type == 'code_update':
                     self.code = event.code
+        if getattr(self.llm, 'fell_back_to_mock', False) and not self._provider_notice_sent:
+            self._provider_notice_sent = True
+            self.error('provider_fallback', 'AI provider unavailable; using the offline tutor.')
         self.emit('state', self.public())
         self.persist()
         return self.events[start:]

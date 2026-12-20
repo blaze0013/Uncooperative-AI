@@ -100,6 +100,7 @@ export interface PublicState {
   demo_mode: boolean;
   attempts: number;
   trap_state: string;
+  provider?: string;
   hints: Record<string, string>;
 }
 export interface Report {
