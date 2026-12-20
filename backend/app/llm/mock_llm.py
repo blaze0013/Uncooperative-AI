@@ -1,3 +1,4 @@
+import json
 import re
 
 
@@ -54,4 +55,21 @@ class MockLLM:
         return extract_keywords(user)
 
     async def complete_text(self, system: str, user: str, max_tokens: int = 300) -> str:
+        message = user
+        try:
+            payload = json.loads(user)
+            if isinstance(payload, dict) and isinstance(payload.get('learner_message'), str):
+                message = payload['learner_message']
+        except Exception:
+            pass
+        normalized = ' '.join(message.strip().lower().replace('_', ' ').split())
+        examples = {
+            'bounds': 'Would you like to test a specific bounds claim, such as "for a one-element list it never goes out of bounds"?',
+            'termination': 'Would you like to test a specific termination claim, such as "it always terminates for a singleton"?',
+            'edge inputs': 'Would you like to test a specific edge-input claim, such as "it raises no exception on an empty list"?',
+            'return properties': 'Would you like to test a specific return-property claim, such as "it always returns an int"?',
+            'return property': 'Would you like to test a specific return-property claim, such as "it always returns an int"?',
+        }
+        if normalized in examples:
+            return examples[normalized]
         return 'Which smallest input would test that idea?'

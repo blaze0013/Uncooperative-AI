@@ -41,7 +41,11 @@ export default function EvidenceCard({ evidence }: { evidence: Evidence }) {
         {evidence.cases_run} sampled{" "}
         {evidence.cases_run === 1 ? "case" : "cases"}
         {evidence.verdict === "SUPPORTED" ? " · not a proof" : ""}
-        {evidence.distinct === false ? " · repeated claim" : ""}
+        {evidence.repeated
+          ? " · repeated claim"
+          : evidence.verdict === "INCONCLUSIVE"
+            ? " · No testable claim found"
+            : ""}
       </footer>
     </article>
   );

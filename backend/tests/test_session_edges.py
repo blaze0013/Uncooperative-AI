@@ -115,3 +115,40 @@ async def test_trap_requires_matching_predicate_parameters() -> None:
     relevant = await extract('it does not return None for all equal values', MockLLM())
     evidence = verify(relevant, challenge.buggy_code, challenge, runner)
     assert evidence_refutes_trap(relevant, evidence, challenge.buggy_code, challenge, runner)
+
+
+async def test_inconclusive_is_not_marked_repeated(session: Session) -> None:
+    events = await dispatch(session, 'learner_message', text='I am not sure yet', code=session.code)
+    evidence_event = next(e for e in events if e['type'] == 'evidence')
+    assert evidence_event['payload']['verdict'] == 'INCONCLUSIVE'
+    assert evidence_event['payload']['repeated'] is False
+    assert evidence_event['payload']['score_delta'] == 0
+
+    await dispatch(session, 'learner_message', text='for a one-element list it reads index 1', code=session.code)
+    repeat_events = await dispatch(session, 'learner_message', text='for a one-element list it reads index 1', code=session.code)
+    repeat_evidence = next(e for e in repeat_events if e['type'] == 'evidence')
+    assert repeat_evidence['payload']['verdict'] == 'SUPPORTED'
+    assert repeat_evidence['payload']['repeated'] is True
+    assert repeat_evidence['payload']['distinct'] is False
+    assert repeat_evidence['payload']['score_delta'] == 0
+
+
+@pytest.mark.parametrize('keyword,expected_fragment', [
+    ('bounds', 'bounds'),
+    ('termination', 'terminates'),
+    ('edge inputs', 'empty list'),
+    ('return properties', 'returns an int'),
+])
+async def test_bare_family_keyword_returns_concrete_socratic_example(
+    session: Session, keyword: str, expected_fragment: str
+) -> None:
+    before_score = session.score
+    events = await dispatch(session, 'learner_message', text=keyword, code=session.code)
+    evidence_event = next(e for e in events if e['type'] == 'evidence')
+    ai_event = next(e for e in events if e['type'] == 'ai_message')
+    assert evidence_event['payload']['verdict'] == 'INCONCLUSIVE'
+    assert evidence_event['payload']['repeated'] is False
+    assert session.score == before_score
+    assert expected_fragment in ai_event['payload']['text'].lower()
+    assert ai_event['payload']['text'].endswith('?')
+    assert ai_event['payload']['text'] != 'Which smallest input would test that idea?'

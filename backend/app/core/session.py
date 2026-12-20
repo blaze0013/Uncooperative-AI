@@ -103,13 +103,15 @@ class Session:
         else:
             claim, evidence = await self.check(text)
             identity = claim_hash(claim) if claim else ''
-            distinct = bool(identity and identity not in self.claims)
+            repeated = bool(identity and identity in self.claims)
+            distinct = bool(identity and not repeated)
             self.score, evidence.score_delta = apply(self.score, evidence.verdict.value, distinct)
             if distinct and evidence.verdict != Verdict.INCONCLUSIVE:
                 self.claims.add(identity)
             if evidence.verdict == Verdict.REFUTED or evidence.verdict == Verdict.SUPPORTED and distinct:
                 self.observe(evidence.verdict == Verdict.SUPPORTED, claim.family)
-            self.emit('evidence', {**evidence.model_dump(mode='json'), 'claim_hash': identity, 'distinct': distinct})
+            self.emit('evidence', {**evidence.model_dump(mode='json'), 'claim_hash': identity,
+                                    'distinct': distinct, 'repeated': repeated})
             supported = evidence.verdict == Verdict.SUPPORTED and distinct
             if self.trap.recovery_available and await asyncio.to_thread(
                     evidence_refutes_trap, claim, evidence, self.code, self.challenge, self.runner):

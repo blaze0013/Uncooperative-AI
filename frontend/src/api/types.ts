@@ -69,6 +69,7 @@ export interface Evidence {
   cases_run: number;
   score_delta: number;
   distinct?: boolean;
+  repeated?: boolean;
   context?: string;
 }
 export interface Challenge {
