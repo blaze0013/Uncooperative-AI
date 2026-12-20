@@ -117,6 +117,8 @@ export interface Repair {
   passed: boolean;
   category_failures: string[];
   hint_question: string;
+  syntax_error?: boolean;
+  syntax_error_line?: number | null;
 }
 type Envelope<T extends string, P> = {
   type: T;

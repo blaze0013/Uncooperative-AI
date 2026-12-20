@@ -1,6 +1,7 @@
 import Editor from "@monaco-editor/react";
 import type { Challenge, Json, Repair } from "../api/types";
 import Icon from "./Icon";
+import RepairResult from "./RepairResult";
 
 export interface SingletonResult {
   input: Json;
@@ -124,21 +125,7 @@ export default function EditorPane({
             </small>
           </div>
           {repair ? (
-            <div
-              className={`repair-result ${repair.passed ? "passed" : "failed"}`}
-            >
-              <strong>
-                {repair.passed
-                  ? "Repair verified. Nicely reasoned."
-                  : "The repair needs another look."}
-              </strong>
-              <p>
-                {repair.passed
-                  ? "All hidden and regression checks passed."
-                  : `Failing categories: ${repair.category_failures.join(", ").replaceAll("_", " ")}.`}
-              </p>
-              <small>{repair.hint_question}</small>
-            </div>
+            <RepairResult result={repair} />
           ) : singletonResult ? (
             <div
               className={`repair-result ${singletonResult.error ? "failed" : "passed"}`}

@@ -23,6 +23,7 @@ class CaseResult(StrictModel):
 class RunResult(StrictModel):
     cases: list[CaseResult] = Field(default_factory=list)
     infra_error: str | None = None
+    syntax_error_line: int | None = None
 
 
 class Runner(Protocol):

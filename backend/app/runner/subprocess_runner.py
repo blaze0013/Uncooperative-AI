@@ -5,14 +5,15 @@ import sys
 import tempfile
 
 from app.runner.base import RunRequest, RunResult
-from app.runner.safety import check_code
+from app.runner.safety import check_code, syntax_error_line
 
 
 class SubprocessRunner:
     def run_cases(self, request: RunRequest) -> RunResult:
         error = check_code(request.code, request.entry_fn)
         if error:
-            return RunResult(infra_error=error)
+            line = syntax_error_line(request.code) if error == 'SyntaxError' else None
+            return RunResult(infra_error=error, syntax_error_line=line)
         environment = {key: os.environ[key] for key in ('SystemRoot', 'WINDIR') if key in os.environ}
         harness = Path(__file__).with_name('harness.py').resolve()
         try:

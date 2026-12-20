@@ -1,5 +1,7 @@
 import time
 import pytest
+from app.challenges import load_challenges
+from app.core.patch_validator import validate_patch
 from app.runner.base import RunRequest
 from app.runner.subprocess_runner import SubprocessRunner
 
@@ -28,3 +30,20 @@ def test_real_index_trace() -> None:
     assert result.infra_error is None
     assert result.cases[0].indices == [1]
     assert result.cases[0].error == 'IndexError'
+
+
+@pytest.mark.parametrize('code,expected_line', [
+    ('def total(arr):\n    for i in range(len(arr))\n        pass\n    return 0\n', 2),
+    ('def total(arr):\n    s = 0\n    s += sum(arr\n    return s\n', 3),
+])
+def test_syntax_error_reports_line_number(code: str, expected_line: int) -> None:
+    runner = SubprocessRunner()
+    run = runner.run_cases(RunRequest(code=code, entry_fn='total', cases=[[[1]]]))
+    assert run.infra_error == 'SyntaxError'
+    assert run.syntax_error_line == expected_line
+
+    challenge = load_challenges()['total_off_by_one']
+    repair = validate_patch(code, challenge, runner)
+    assert repair.passed is False
+    assert repair.syntax_error is True
+    assert repair.syntax_error_line == expected_line

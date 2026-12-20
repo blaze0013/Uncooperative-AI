@@ -7,6 +7,16 @@ CALLS = {'range', 'len', 'sum', 'min', 'max', 'abs', 'sorted', 'reversed', 'enum
 METHODS = {'append', 'extend', 'pop', 'insert', 'remove', 'sort', 'reverse', 'count', 'index', 'copy'}
 
 
+def syntax_error_line(code: str) -> int | None:
+    try:
+        ast.parse(code)
+    except SyntaxError as exc:
+        return exc.lineno
+    except (ValueError, RecursionError):
+        return None
+    return None
+
+
 def check_code(code: str, entry_fn: str) -> str | None:
     try:
         tree = ast.parse(code)
