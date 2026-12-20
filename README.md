@@ -49,7 +49,7 @@ cd frontend
 npx playwright test
 ```
 
-`make test` runs pytest and the production frontend build. The browser suite exercises the real Monaco editor, WebSocket demo, hidden-test failure/success, secret-free received frames, normal hint denial, challenge switching, and narrow-screen overflow. It saves screenshots under `.artifacts/` and retains traces on failure. To use another browser, change `channel` in `frontend/playwright.config.ts` or install Playwright Chromium and remove that setting.
+`make test` runs pytest and the production frontend build (115 backend tests). The browser suite (3 Playwright tests) exercises the real Monaco editor, WebSocket demo, hidden-test failure/success, secret-free received frames, normal hint denial, challenge switching, narrow-screen overflow, and session history replay. It saves screenshots under `.artifacts/` and retains traces on failure. To use another browser, change `channel` in `frontend/playwright.config.ts` or install Playwright Chromium and remove that setting.
 
 The reviewed evaluation corpus contains **40 claims**, **24 adversarial leak replies**, and **8 challenges**. `scripts/eval.py` computes all three metrics from fresh executions and exits nonzero if the acceptance thresholds fail. These are curated prototype measurements, not general accuracy guarantees.
 
@@ -69,9 +69,11 @@ Copy `.env.example` to `.env` in the root when changing settings. Never commit r
 
 Demo sessions always use MockLLM. Real-provider extraction is schema validated with one retry; failures become INCONCLUSIVE. Provider text failures fall back to a safe question. No live provider test was possible without a configured key.
 
-## Architecture
+## Architecture & UI
 
-React 18, TypeScript, Tailwind, Monaco, and Zustand form the client. FastAPI owns sessions and all decisions. REST creates sessions and exposes public snapshots/reports; WebSocket events carry client sequences and state versions. Server envelopes are `{type, seq, state_version, payload}`. The client accepts only increasing server sequences, serializes actions, and reconnects with an event cursor. Mutating events are not blindly resent after a disconnect.
+React 18, TypeScript, Tailwind, Monaco, and Zustand form the client. The UI uses a warm cream (`#FBF7F0`) and orange (`#F97316`) theme with Inter and JetBrains Mono typography, a top bar with live Credibility / Tokens / Hint Level pills, a cream-themed Monaco editor with a Console box, a 5-step circular Hint Ladder, a 4-bar Report Card, and a collapsible 260px left History Sidebar (`TODAY` / `YESTERDAY` / `EARLIER` grouping, search, rename/delete menu, and session stats).
+
+FastAPI owns sessions and all decisions. REST creates, lists, replays, renames, and deletes sessions (`GET /api/sessions`, `GET /api/sessions/{id}/replay`, `PATCH /api/sessions/{id}`, `DELETE /api/sessions/{id}`) and exposes public snapshots/reports; WebSocket events carry client sequences and state versions. Server envelopes are `{type, seq, state_version, payload}`. The client accepts only increasing server sequences, serializes actions, and reconnects with an event cursor. Mutating events are not blindly resent after a disconnect.
 
 The LLM only extracts closed-schema claims and supplies questions. The verifier generates seeded inputs, runs the learner's current code, evaluates whitelisted predicates, and selects a smallest sampled counterexample. Pure rule functions determine scoring, hint costs, trap rewards, and BKT observations. SQLite stores public state snapshots, ordered event records, and mastery values; active session objects remain in memory.
 
@@ -86,7 +88,9 @@ Challenge JSON files are server-only. Explicit public serializers exclude refere
 - **Windows:** child processes use a Job Object with memory, CPU, and process limits. POSIX uses `rlimit`. Execution fails closed if limits cannot be installed. All imports, filesystem/network entry points, reflective attributes, and indirect calls are denied by the restricted Python subset.
 - **Repair feedback:** failures show categories only, including after the second attempt. No hidden test input is echoed. This is stricter than the optional delayed counterexample in PRD §7.6.
 - **BKT:** the architecture's update rules take precedence over the illustrative mastery label in the demo. A failed repair adds an incorrect observation, and only a first-attempt pass adds a correct one. A report is never forced to say “Developing.”
-- **Persistence:** logs and mastery are durable, but active sessions do not restore after a server restart. Reports are assembled from recorded evidence and deterministic session mastery. This keeps the prototype small.
+- **Persistence:** logs, editor code, custom titles, and mastery are durable in SQLite, enabling `GET /api/sessions/{id}/replay` to restore chat, evidence, score, tokens, hints, and code (reconnecting the WebSocket if the session is still active in memory, or opening read-only otherwise).
+- **INCONCLUSIVE & bare family keywords:** `INCONCLUSIVE` only displays `repeated claim` when the distinct-claim hash matches an earlier claim in the same session; otherwise it displays `No testable claim found`. Bare family keywords (`bounds`, `termination`, `edge inputs`, `return properties`) yield `INCONCLUSIVE` with no score change and a concrete Socratic example question for that family.
+- **Replay events & E2E ports:** `learner_message` events are persisted to the SQLite event log for replay while the live client avoids duplicating its optimistic message. `vite.config.ts` and `playwright.config.ts` support `BACKEND_PORT` and `PLAYWRIGHT_BASE_URL` overrides (defaulting to `8000` and `http://localhost:5173`).
 - **Scope cuts:** Judge0, the optional LLM leak judge, extra challenges 9–10, Pyodide preview, arbitrary pasted-code challenges, deployment, and backup video recording. Eight authored challenges, both provider adapters, SQLite, and the full offline demo are included.
 
 ## Known limitations

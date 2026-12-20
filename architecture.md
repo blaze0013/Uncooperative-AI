@@ -118,8 +118,12 @@ Per-session state (server only): `challenge_id`, `phase`, `score`, `tokens`, `un
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/challenges` | List `{id, title, difficulty, concepts}` (no secrets) |
+| GET | `/api/sessions` | List `{id, challenge_id, title, status, score, concepts, updated_at}` |
 | POST | `/api/sessions` | `{challenge_id, demo_mode?}` → `{session_id, buggy_code, entry_fn, prompt, state}` |
 | GET | `/api/sessions/{id}` | Public state snapshot |
+| GET | `/api/sessions/{id}/replay` | Public event log, state, code, and report for session restoration |
+| PATCH | `/api/sessions/{id}` | Rename a session (`{title}`) |
+| DELETE | `/api/sessions/{id}` | Delete a session and its stored events/mastery |
 | GET | `/api/sessions/{id}/report` | Report card (after pass or on demand) |
 | GET | `/api/health` | Liveness + LLM provider in use |
 

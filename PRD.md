@@ -127,6 +127,7 @@ An AI tutor that **privately knows the bug but refuses to hand over the fix.** T
 - FR-25: Evidence cards render verdict badges (green SUPPORTED / red REFUTED / grey INCONCLUSIVE) with counterexample or "sampled N cases".
 - FR-26: Hint ladder shows locked/unlocked states with the exact score and token cost.
 - FR-27: **Demo mode** toggle: replays the scripted `total(arr)` scenario deterministically (Mock LLM) as a backup.
+- FR-28: **Session history & replay**: `GET /api/sessions`, `GET /api/sessions/{id}/replay`, `PATCH /api/sessions/{id}`, and `DELETE /api/sessions/{id}` power a collapsible left history sidebar (grouped by Today / Yesterday / Earlier, with search, rename, delete, and read-only or live-reconnected replay) without exposing any server-only secrets.
 
 ## 8. Non-Functional Requirements
 
