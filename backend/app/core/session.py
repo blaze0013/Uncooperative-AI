@@ -37,6 +37,7 @@ class Session:
         self.attempts, self.turns = 0, 0
         self.mastery = {concept: Mastery() for concept in CONCEPTS}
         self.code = challenge.buggy_code
+        self.title = challenge.title
         self.version, self.client_seq, self.server_seq = 0, 0, 0
         self.events: list[dict] = []
         self.rates: deque[float] = deque()
@@ -75,7 +76,8 @@ class Session:
                           for level in range(1, self.unlocked_level + 1)}}
 
     def persist(self) -> None:
-        self.store.save(self.id, self.challenge.id, self.public(), self.events, self.mastery)
+        self.store.save(self.id, self.challenge.id, self.public(), self.events, self.mastery,
+                        title=self.title, code=self.code)
 
     def report(self) -> dict:
         return build_report(self.challenge.id, self.score, self.start_tokens - self.tokens,
@@ -97,6 +99,7 @@ class Session:
     async def learner_message(self, text: str, code: str) -> None:
         self.code = code
         self.turns += 1
+        self.emit('learner_message', {'text': text})
         supported = False
         if DIRECT_FIX.search(text):
             self.emit('ai_message', {'kind': 'refusal', 'text': 'I will help you test your reasoning. ' + self.challenge.opening_question})

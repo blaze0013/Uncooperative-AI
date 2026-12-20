@@ -159,8 +159,12 @@ class CodeEvent(ClientBase):
 ClientEvent = Annotated[LearnerMessage | HintRequest | TrapResponse | CodeEvent, Field(discriminator='type')]
 
 
+class RenameSession(StrictModel):
+    title: str = Field(min_length=1, max_length=120)
+
+
 class ServerEvent(StrictModel):
-    type: Literal['ai_message', 'evidence', 'state', 'hint', 'trap', 'trap_result',
+    type: Literal['ai_message', 'learner_message', 'evidence', 'state', 'hint', 'trap', 'trap_result',
                   'repair_result', 'report', 'error']
     seq: int = Field(ge=1)
     state_version: int = Field(ge=0)

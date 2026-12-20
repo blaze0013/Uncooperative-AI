@@ -1,10 +1,30 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from app.challenges import load_challenges
 from app.core.leak_guard import safe
 from app.core.session import Session
-from app.schemas import CreateSession
+from app.schemas import CreateSession, RenameSession
 
 router = APIRouter(prefix='/api')
+
+
+def _parse_ts(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _derive_status(state: dict, updated_at: str | None) -> str:
+    if state.get('phase') in ('DEBRIEF', 'REPORT'):
+        return 'solved'
+    dt = _parse_ts(updated_at)
+    if dt and (datetime.now(timezone.utc) - dt).total_seconds() > 86400:
+        return 'abandoned'
+    return 'in_progress'
 
 
 def get_session(request: Request, session_id: str) -> Session:
@@ -18,6 +38,26 @@ def get_session(request: Request, session_id: str) -> Session:
 def challenges() -> list[dict]:
     return [{key: getattr(c, key) for key in ('id', 'title', 'difficulty', 'concepts', 'description')}
             for c in load_challenges().values()]
+
+
+@router.get('/sessions')
+def list_sessions(request: Request) -> list[dict]:
+    catalog = load_challenges()
+    rows = request.app.state.store.list_sessions()
+    result = []
+    for row in rows:
+        challenge = catalog.get(row['challenge_id'])
+        state = row['state']
+        result.append({
+            'id': row['id'],
+            'challenge_id': row['challenge_id'],
+            'title': row['title'] or (challenge.title if challenge else row['challenge_id']),
+            'status': _derive_status(state, row['updated_at']),
+            'score': int(state.get('score', 0)),
+            'concepts': challenge.concepts if challenge else [],
+            'updated_at': row['updated_at'],
+        })
+    return result
 
 
 @router.post('/sessions', status_code=201)
@@ -38,6 +78,55 @@ def create_session(body: CreateSession, request: Request) -> dict:
 @router.get('/sessions/{session_id}')
 def snapshot(session_id: str, request: Request) -> dict:
     return get_session(request, session_id).public()
+
+
+@router.get('/sessions/{session_id}/replay')
+def replay(session_id: str, request: Request) -> dict:
+    record = request.app.state.store.get_session(session_id)
+    if not record:
+        raise HTTPException(404, 'Session not found; start a new investigation.')
+    catalog = load_challenges()
+    challenge = catalog.get(record['challenge_id'])
+    state = record['state']
+    events = request.app.state.store.events(session_id)
+    report_payload = next((e['payload'] for e in reversed(events) if e['type'] == 'report'), None)
+    status = _derive_status(state, record['updated_at'])
+    can_reconnect = session_id in request.app.state.sessions and state.get('phase') == 'INQUIRY'
+    return {
+        'session_id': record['id'],
+        'challenge_id': record['challenge_id'],
+        'title': record['title'] or (challenge.title if challenge else record['challenge_id']),
+        'status': status,
+        'entry_fn': challenge.entry_fn if challenge else 'solution',
+        'code': record['code'] if record['code'] is not None else (challenge.buggy_code if challenge else ''),
+        'state': state,
+        'events': events,
+        'report': report_payload,
+        'can_reconnect': can_reconnect,
+    }
+
+
+@router.patch('/sessions/{session_id}')
+def rename_session(session_id: str, body: RenameSession, request: Request) -> dict:
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(422, 'Title cannot be empty.')
+    updated = request.app.state.store.rename_session(session_id, title)
+    if not updated:
+        raise HTTPException(404, 'Session not found.')
+    live = request.app.state.sessions.get(session_id)
+    if live:
+        live.title = title
+    return {'id': session_id, 'title': title}
+
+
+@router.delete('/sessions/{session_id}')
+def delete_session(session_id: str, request: Request) -> dict:
+    deleted = request.app.state.store.delete_session(session_id)
+    request.app.state.sessions.pop(session_id, None)
+    if not deleted:
+        raise HTTPException(404, 'Session not found.')
+    return {'deleted': True, 'id': session_id}
 
 
 @router.get('/sessions/{session_id}/report')

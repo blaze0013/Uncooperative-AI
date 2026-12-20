@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { createSession, getChallenges } from "./api/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createSession,
+  deleteSession,
+  getChallenges,
+  getSessionReplay,
+  getSessions,
+  renameSession,
+} from "./api/client";
 import { SessionSocket } from "./api/socket";
 import type { Challenge, ClientAction } from "./api/types";
 import { useSession } from "./state/sessionStore";
@@ -11,6 +18,7 @@ import ChatPane from "./components/ChatPane";
 import TrapBanner from "./components/TrapBanner";
 import ReportCard from "./components/ReportCard";
 import DemoToggle from "./components/DemoToggle";
+import HistorySidebar from "./components/HistorySidebar";
 import Icon from "./components/Icon";
 
 export default function App() {
@@ -21,10 +29,23 @@ export default function App() {
   const [demo, setDemo] = useState(false);
   const [demoStep, setDemoStep] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const generation = useRef(0);
+
+  const refreshSessions = useCallback(async () => {
+    try {
+      const list = await getSessions();
+      store.setSessions(list);
+    } catch {
+      // Non-fatal if history refresh fails
+    }
+  }, [store]);
+
   async function start(id: string, isDemo: boolean) {
     const ticket = ++generation.current;
     setLoading(true);
+    setPickerOpen(false);
     socket.current?.close();
     store.setError(null);
     try {
@@ -35,6 +56,7 @@ export default function App() {
       setDemo(isDemo);
       setDemoStep(0);
       socket.current = new SessionSocket(response.session_id);
+      void refreshSessions();
     } catch (error) {
       store.setError(
         error instanceof Error
@@ -43,6 +65,62 @@ export default function App() {
       );
     } finally {
       if (ticket === generation.current) setLoading(false);
+    }
+  }
+
+  async function openSession(id: string) {
+    const ticket = ++generation.current;
+    setLoading(true);
+    setPickerOpen(false);
+    socket.current?.close();
+    store.setError(null);
+    try {
+      const replay = await getSessionReplay(id);
+      if (ticket !== generation.current) return;
+      store.restore(replay);
+      setSelected(replay.challenge_id);
+      setDemo(Boolean(replay.state.demo_mode));
+      setDemoStep(0);
+      if (replay.can_reconnect) {
+        socket.current = new SessionSocket(id);
+      } else {
+        socket.current = null;
+      }
+      void refreshSessions();
+    } catch (error) {
+      store.setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load that session.",
+      );
+    } finally {
+      if (ticket === generation.current) setLoading(false);
+    }
+  }
+
+  async function handleRename(id: string, title: string) {
+    try {
+      await renameSession(id, title);
+      await refreshSessions();
+    } catch (error) {
+      store.setError(
+        error instanceof Error ? error.message : "Unable to rename session.",
+      );
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      const wasActive = store.state?.session_id === id;
+      await deleteSession(id);
+      await refreshSessions();
+      if (wasActive) {
+        void start(selected, false);
+      }
+    } catch (error) {
+      store.setError(
+        error instanceof Error ? error.message : "Unable to delete session.",
+      );
     }
   }
   useEffect(() => {
@@ -68,10 +146,17 @@ export default function App() {
       socket.current?.close();
     };
   }, []);
+  useEffect(() => {
+    if (store.state?.session_id) {
+      void refreshSessions();
+    }
+  }, [store.state?.session_id, store.state?.score, store.state?.phase]);
+
   const challenge = challenges.find((c) => c.id === selected);
   const disabled =
     loading ||
     store.busy ||
+    store.readOnly ||
     store.connection !== "online" ||
     store.state?.phase !== "INQUIRY";
   function send(action: ClientAction) {
@@ -115,8 +200,19 @@ export default function App() {
     }
   }
   return (
-    <div className="app-shell">
-      <header className="app-header">
+    <div className={`app-layout${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+      <HistorySidebar
+        sessions={store.sessions}
+        activeId={store.state?.session_id ?? null}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onNewChallenge={() => setPickerOpen(true)}
+        onSelect={(id) => void openSession(id)}
+        onRename={(id, title) => void handleRename(id, title)}
+        onDelete={(id) => void handleDelete(id)}
+      />
+      <div className="app-shell">
+        <header className="app-header">
         <a className="brand" href="/" aria-label="The Inquisitor home">
           <span className="brand-mark">
             <Icon name="shieldMagnifier" size={22} />
@@ -291,6 +387,52 @@ export default function App() {
           </span>
         </footer>
       </main>
+      {pickerOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="New Challenge"
+          onClick={() => setPickerOpen(false)}
+        >
+          <div
+            className="modal-card card-surface"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <span className="eyebrow">NEW INVESTIGATION</span>
+                <h2>Choose a Python challenge</h2>
+              </div>
+              <button
+                className="modal-close"
+                aria-label="Close challenge picker"
+                onClick={() => setPickerOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-grid">
+              {challenges.map((c) => (
+                <button
+                  key={c.id}
+                  className="modal-challenge-card"
+                  onClick={() => void start(c.id, false)}
+                >
+                  <strong>{c.title}</strong>
+                  <p>{c.description}</p>
+                  <div className="tags">
+                    {c.concepts.map((tag) => (
+                      <span key={tag}>{tag.replaceAll("_", " ")}</span>
+                    ))}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
     </div>
   );
 }

@@ -128,6 +128,7 @@ export type ServerEvent =
       "ai_message",
       { text: string; kind: "question" | "refusal" | "reveal" | "debrief" }
     >
+  | Envelope<"learner_message", { text: string }>
   | Envelope<"evidence", Evidence>
   | Envelope<"state", PublicState>
   | Envelope<"hint", { level: number; text: string; cost: number }>
@@ -163,4 +164,25 @@ export interface SessionResponse {
   entry_fn: string;
   prompt: string;
   state: PublicState;
+}
+export interface SessionSummary {
+  id: string;
+  challenge_id: string;
+  title: string;
+  status: "solved" | "in_progress" | "abandoned";
+  score: number;
+  concepts: string[];
+  updated_at: string;
+}
+export interface SessionReplay {
+  session_id: string;
+  challenge_id: string;
+  title: string;
+  status: "solved" | "in_progress" | "abandoned";
+  entry_fn: string;
+  code: string;
+  state: PublicState;
+  events: ServerEvent[];
+  report: Report | null;
+  can_reconnect: boolean;
 }

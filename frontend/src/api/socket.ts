@@ -9,6 +9,7 @@ export class SessionSocket {
   private nextSeq = 0;
   private pending: number | null = null;
   constructor(private sessionId: string) {
+    this.nextSeq = useSession.getState().state?.last_client_seq ?? 0;
     this.connect();
   }
   private connect() {

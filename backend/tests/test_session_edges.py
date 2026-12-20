@@ -87,10 +87,52 @@ def test_public_start_has_no_secrets_for_any_challenge() -> None:
     with TestClient(app) as client:
         for challenge in load_challenges().values():
             response = client.post('/api/sessions', json={'challenge_id': challenge.id}).json()
-            payload = json.dumps(response)
+            sid = response['session_id']
+            listing = client.get('/api/sessions').json()
+            replayed = client.get(f'/api/sessions/{sid}/replay').json()
+            renamed = client.patch(f'/api/sessions/{sid}', json={'title': f'Custom {challenge.title}'}).json()
+            payload = json.dumps([response, listing, replayed, renamed])
             assert response['state']['hints'] == {}
+            assert replayed['state']['hints'] == {}
+            for forbidden in ('reference_fix', 'hidden_tests', 'regression_tests', 'diagnosis_private', 'false_claim'):
+                assert forbidden not in payload
             for value in [challenge.reference_fix, challenge.diagnosis_private, challenge.trap.truth, *challenge.hints.values()]:
                 assert json.dumps(value)[1:-1] not in payload
+            deleted = client.delete(f'/api/sessions/{sid}')
+            assert deleted.status_code == 200
+            assert client.get(f'/api/sessions/{sid}/replay').status_code == 404
+
+
+def test_session_history_status_and_replay() -> None:
+    with TestClient(app) as client:
+        created = client.post('/api/sessions', json={'challenge_id': 'total_off_by_one', 'demo_mode': True}).json()
+        sid = created['session_id']
+        with client.websocket_connect(f'/ws/sessions/{sid}') as socket:
+            socket.receive_json()  # ai_message
+            socket.receive_json()  # hint 1
+            socket.receive_json()  # hint 2
+            socket.receive_json()  # state
+            socket.send_json({'type': 'learner_message', 'seq': 1, 'client_state_version': 0,
+                              'text': 'it never goes out of bounds',
+                              'code': created['buggy_code']})
+            while True:
+                ev = socket.receive_json()
+                if ev['type'] == 'state':
+                    break
+        sessions = client.get('/api/sessions').json()
+        item = next(s for s in sessions if s['id'] == sid)
+        assert item['status'] == 'in_progress'
+        assert item['score'] == 0
+        replay = client.get(f'/api/sessions/{sid}/replay').json()
+        assert any(e['type'] == 'learner_message' for e in replay['events'])
+        assert any(e['type'] == 'evidence' and e['payload']['verdict'] == 'REFUTED' for e in replay['events'])
+        # Simulate > 24h idle -> abandoned
+        app.state.store.connection.execute(
+            "UPDATE sessions SET updated_at='2020-01-01T00:00:00+00:00' WHERE id=?", (sid,))
+        app.state.store.connection.commit()
+        sessions_after = client.get('/api/sessions').json()
+        item_after = next(s for s in sessions_after if s['id'] == sid)
+        assert item_after['status'] == 'abandoned'
 
 
 def test_oversized_event_closes_socket() -> None:

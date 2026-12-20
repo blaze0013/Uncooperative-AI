@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title='The Inquisitor', lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[FRONTEND_ORIGIN],
-                   allow_methods=['GET', 'POST'], allow_headers=['Content-Type'])
+                   allow_methods=['GET', 'POST', 'PATCH', 'DELETE'], allow_headers=['Content-Type'])
 app.include_router(rest_router)
 app.include_router(ws_router)
 

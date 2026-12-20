@@ -126,3 +126,39 @@ test("normal session denies a skipped hint and can switch challenges", async ({
     ),
   ).toBe(true);
 });
+
+test("reopens a previous demo session from the history sidebar with score and evidence restored", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await page.getByRole("switch", { name: "Demo mode" }).click();
+  await expect(
+    page.getByRole("button", { name: "Play next step (1/7)" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Play next step (1/7)" }).click();
+  await page.getByRole("button", { name: "Play next step (2/7)" }).click();
+  await expect(page.locator(".evidence.refuted")).toBeVisible();
+  await page.getByRole("button", { name: "Play next step (3/7)" }).click();
+  await expect(page.locator(".score-bar strong").first()).toContainText("15");
+  await expect(page.locator(".evidence.supported")).toBeVisible();
+
+  const firstItem = page.locator(".history-card.active");
+  const firstTestId = await firstItem.getAttribute("data-testid");
+  expect(firstTestId).toBeTruthy();
+
+  await page.getByTestId("new-challenge-btn").click();
+  await page
+    .getByRole("dialog", { name: "New Challenge" })
+    .getByRole("button", { name: /Nothing to average/i })
+    .click();
+  await expect(page.locator(".challenge-brief")).toContainText(
+    "arithmetic mean",
+  );
+  await expect(page.locator(".score-bar strong").first()).toContainText("0");
+
+  await page.getByTestId(firstTestId!).locator(".history-card-btn").click();
+  await expect(page.locator(".score-bar strong").first()).toContainText("15");
+  await expect(page.locator(".evidence.refuted")).toBeVisible();
+  await expect(page.locator(".evidence.supported")).toBeVisible();
+});
