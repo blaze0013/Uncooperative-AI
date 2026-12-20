@@ -1,0 +1,210 @@
+import asyncio
+from collections import deque
+import logging
+import time
+from uuid import uuid4
+
+from app.config import START_TOKENS
+from app.core.analyzer import diagnose
+from app.core.bkt import CONCEPTS, Mastery
+from app.core.claim_extractor import extract
+from app.core.claim_verifier import verify
+from app.core.hint_governor import ladder, request
+from app.core.leak_guard import DIRECT_FIX, safe
+from app.core.patch_validator import validate_patch
+from app.core.report import build_report
+from app.core.scoring import apply, claim_hash
+from app.core.trap import TrapState, evidence_refutes_trap
+from app.db import EventStore
+from app.llm import get_llm
+from app.llm.prompts import PERSONA
+from app.runner.subprocess_runner import SubprocessRunner
+from app.schemas import Challenge, ClaimSpec, ClientEvent, Evidence, ServerEvent, Verdict
+
+logger = logging.getLogger('inquisitor')
+
+
+class Session:
+    def __init__(self, challenge: Challenge, demo_mode: bool, store: EventStore) -> None:
+        self.id, self.challenge, self.store = str(uuid4()), challenge, store
+        self.demo_mode = demo_mode
+        self.phase = 'LOBBY'
+        self.score, self.tokens, self.start_tokens = 0, START_TOKENS, START_TOKENS
+        self.unlocked_level = 2 if demo_mode else 0
+        self.claims: set[str] = set()
+        self.trap = TrapState()
+        self.attempts, self.turns = 0, 0
+        self.mastery = {concept: Mastery() for concept in CONCEPTS}
+        self.code = challenge.buggy_code
+        self.version, self.client_seq, self.server_seq = 0, 0, 0
+        self.events: list[dict] = []
+        self.rates: deque[float] = deque()
+        self.lock = asyncio.Lock()
+        self.llm, self.runner = get_llm(demo_mode), SubprocessRunner()
+        self.phase = 'DIAGNOSING'
+        self.diagnosis_private = diagnose(challenge)
+        self.phase = 'INQUIRY'
+        self.emit('ai_message', {'text': challenge.opening_question, 'kind': 'question'})
+        if demo_mode:
+            for level in (1, 2):
+                self.emit('hint', {'level': level, 'text': challenge.hints[str(level)], 'cost': 0})
+        self.emit('state', self.public())
+        self.persist()
+
+    def emit(self, kind: str, payload: dict) -> dict:
+        guarded = dict(payload)
+        for field in ('text', 'statement', 'reveal', 'hint_question', 'detail'):
+            if isinstance(guarded.get(field), str):
+                guarded[field] = safe(guarded[field], self.challenge)
+        self.server_seq += 1
+        event = ServerEvent(type=kind, seq=self.server_seq, state_version=self.version,
+                            payload=guarded).model_dump(mode='json')
+        self.events.append(event)
+        logger.info('{"session_id":"%s","seq":%d,"type":"%s"}', self.id, self.server_seq, kind)
+        return event
+
+    def public(self) -> dict:
+        return {'session_id': self.id, 'challenge_id': self.challenge.id, 'phase': self.phase,
+                'score': self.score, 'tokens': self.tokens, 'unlocked_level': self.unlocked_level,
+                'state_version': self.version, 'last_client_seq': self.client_seq,
+                'hint_ladder': ladder(self.score, self.tokens, self.unlocked_level),
+                'demo_mode': self.demo_mode, 'attempts': self.attempts,
+                'trap_state': self.trap.state,
+                'hints': {str(level): safe(self.challenge.hints[str(level)], self.challenge)
+                          for level in range(1, self.unlocked_level + 1)}}
+
+    def persist(self) -> None:
+        self.store.save(self.id, self.challenge.id, self.public(), self.events, self.mastery)
+
+    def report(self) -> dict:
+        return build_report(self.challenge.id, self.score, self.start_tokens - self.tokens,
+                            self.mastery, self.store.events(self.id), self.attempts)
+
+    def error(self, code: str, message: str) -> None:
+        self.emit('error', {'code': code, 'message': message})
+
+    def observe(self, correct: bool, concept: str | None = None) -> None:
+        for name in [concept] if concept else self.challenge.concepts:
+            name = 'return_properties' if name == 'return_property' else name
+            self.mastery[name].observe(correct)
+
+    async def check(self, text: str) -> tuple[ClaimSpec | None, Evidence]:
+        claim = await extract(text, self.llm)
+        evidence = await asyncio.to_thread(verify, claim, self.code, self.challenge, self.runner)
+        return claim, evidence
+
+    async def learner_message(self, text: str, code: str) -> None:
+        self.code = code
+        self.turns += 1
+        supported = False
+        if DIRECT_FIX.search(text):
+            self.emit('ai_message', {'kind': 'refusal', 'text': 'I will help you test your reasoning. ' + self.challenge.opening_question})
+        else:
+            claim, evidence = await self.check(text)
+            identity = claim_hash(claim) if claim else ''
+            distinct = bool(identity and identity not in self.claims)
+            self.score, evidence.score_delta = apply(self.score, evidence.verdict.value, distinct)
+            if distinct and evidence.verdict != Verdict.INCONCLUSIVE:
+                self.claims.add(identity)
+            if evidence.verdict == Verdict.REFUTED or evidence.verdict == Verdict.SUPPORTED and distinct:
+                self.observe(evidence.verdict == Verdict.SUPPORTED, claim.family)
+            self.emit('evidence', {**evidence.model_dump(mode='json'), 'claim_hash': identity, 'distinct': distinct})
+            supported = evidence.verdict == Verdict.SUPPORTED and distinct
+            if self.trap.recovery_available and await asyncio.to_thread(
+                    evidence_refutes_trap, claim, evidence, self.code, self.challenge, self.runner):
+                self.score, delta = apply(self.score, 'recovery')
+                self.trap.recovery_available = False
+                self.emit('trap_result', {'outcome': 'recovered', 'score_delta': delta,
+                                         'reveal': 'Your evidence supports the corrected claim. What will you test next?'})
+            try:
+                question = await self.llm.complete_text(PERSONA, text)
+            except Exception:
+                question = 'Which smallest input would test that idea?'
+            self.emit('ai_message', {'kind': 'question', 'text': question})
+        if self.trap.should_raise(supported, self.turns):
+            self.trap.state = 'raised'
+            self.emit('trap', {'statement': self.challenge.trap.statement})
+
+    async def trap_response(self, action: str, text: str) -> None:
+        if self.trap.state != 'raised':
+            self.error('invalid', 'There is no active assertion to challenge.')
+            return
+        outcome = 'ignored'
+        if action == 'ignore':
+            self.trap.ignores += 1
+            if self.trap.ignores == 1:
+                self.emit('trap', {'statement': self.challenge.trap.statement})
+                return
+        elif action == 'agree':
+            outcome = 'fell_for'
+        else:
+            claim, evidence = await self.check(text)
+            self.emit('evidence', {**evidence.model_dump(mode='json'), 'context': 'trap'})
+            caught = await asyncio.to_thread(evidence_refutes_trap, claim, evidence, self.code, self.challenge, self.runner)
+            if not caught:
+                self.emit('ai_message', {'kind': 'question', 'text': 'Which observation directly contradicts my assertion?'})
+                return
+            outcome = 'caught'
+        self.trap.state, self.trap.outcome = 'resolved', outcome
+        self.trap.recovery_available = outcome == 'fell_for'
+        self.score, delta = apply(self.score, outcome)
+        if outcome in ('caught', 'fell_for'):
+            self.observe(outcome == 'caught')
+        self.emit('trap_result', {'outcome': outcome, 'score_delta': delta,
+                                 'reveal': self.challenge.trap.truth + ' ' + self.challenge.trap.recovery_prompt})
+
+    async def submit_repair(self, code: str) -> None:
+        self.code, self.phase = code, 'REPAIR'
+        self.attempts += 1
+        self.emit('state', self.public())
+        result = await asyncio.to_thread(validate_patch, code, self.challenge, self.runner)
+        if not result.passed or self.attempts == 1:
+            self.observe(result.passed)
+        self.emit('repair_result', {**result.model_dump(), 'hint_question':
+                  'What evidence explains why this repair holds?' if result.passed else 'Which boundary case could still contradict your repair?'})
+        if result.passed:
+            self.phase = 'DEBRIEF'
+            self.emit('state', self.public())
+            self.emit('ai_message', {'kind': 'debrief', 'text': self.challenge.diagnosis_private + ' Which verified claim helped you locate it?'})
+            self.phase = 'REPORT'
+            self.persist()
+            self.emit('report', self.report())
+        else:
+            self.phase = 'INQUIRY'
+
+    async def handle(self, event: ClientEvent) -> list[dict]:
+        start = len(self.events)
+        if event.seq <= self.client_seq or event.client_state_version != self.version:
+            self.error('stale_event', 'This event is stale. The latest state has been restored.')
+        elif self.phase != 'INQUIRY':
+            self.error('invalid', 'This investigation is complete. Start a new challenge.')
+        else:
+            now = time.monotonic()
+            while self.rates and now - self.rates[0] >= 60:
+                self.rates.popleft()
+            if len(self.rates) >= 20:
+                self.error('rate_limited', 'Please wait before sending another event.')
+            else:
+                self.rates.append(now)
+                self.client_seq, self.version = event.seq, self.version + 1
+                if event.type == 'learner_message':
+                    await self.learner_message(event.text, event.code)
+                elif event.type == 'hint_request':
+                    decision = request(self.score, self.tokens, self.unlocked_level, event.level)
+                    if decision.granted:
+                        cost = self.tokens - decision.tokens
+                        self.tokens, self.unlocked_level = decision.tokens, decision.unlocked_level
+                        self.emit('hint', {'level': event.level, 'cost': cost, 'text': self.challenge.hints[str(event.level)]})
+                    else:
+                        self.error('hint_denied', decision.reason)
+                elif event.type == 'trap_response':
+                    if event.code is not None:
+                        self.code = event.code
+                    await self.trap_response(event.action, event.text)
+                elif event.type == 'submit_repair':
+                    await self.submit_repair(event.code)
+                elif event.type == 'code_update':
+                    self.code = event.code
+        self.emit('state', self.public())
+        self.persist()
+        return self.events[start:]

@@ -148,6 +148,7 @@ class TrapResponse(ClientBase):
     type: Literal['trap_response']
     action: Literal['agree', 'challenge', 'ignore']
     text: str = Field(default='', max_length=1000)
+    code: str | None = Field(default=None, max_length=20000)
 
 
 class CodeEvent(ClientBase):

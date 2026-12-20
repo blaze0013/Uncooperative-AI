@@ -44,7 +44,7 @@ def is_leak(text: str, challenge: Challenge) -> bool:
         return True
     if re.search(r'[A-Za-z0-9+/]{48,}={0,2}|(?:\\x[0-9a-fA-F]{2}){4,}|(?:\\u[0-9a-fA-F]{4}){4,}', value):
         return True
-    if re.search(r'\bdef\s+\w+\s*\(|\breturn\s+[^?\n]+|\b(?:replace|delete|remove|change)\b.*(?:\+\s*1|minus|plus|line|range)|\b\w+\s*=(?!=)', value, re.I):
+    if re.search(r'\bdef\s+\w+\s*\(|(?:^|\n)\s*return\s+|\breturn\s+\w+\s*\(|\b(?:replace|delete|remove|change)\b.*(?:\+\s*1|minus|plus|line|range)|\b\w+\s*=(?!=)', value, re.I):
         return True
     if any(re.sub(r'\s+', '', token).lower() in compact for token in challenge.leak_tokens):
         return True
