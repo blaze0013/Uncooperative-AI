@@ -210,3 +210,48 @@ test("page refresh resumes the current session without creating a new one", asyn
   const afterCount = (await afterRes.json()).length;
   expect(afterCount).toBe(beforeCount);
 });
+
+test("history sidebar stays fixed with profile pinned while main column scrolls", async ({
+  page,
+}) => {
+  for (const cid of [
+    "total_off_by_one",
+    "average",
+    "find_max",
+    "factorial",
+    "countdown_sum",
+  ]) {
+    const res = await page.request.post("/api/sessions", {
+      data: { challenge_id: cid, demo_mode: false },
+    });
+    expect(res.ok()).toBe(true);
+  }
+
+  await page.goto("/");
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+
+  for (const vp of [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 1280, height: 600 },
+  ]) {
+    await page.setViewportSize(vp);
+    await page.locator(".app-shell").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const sidebarBox = await page.locator(".history-sidebar").boundingBox();
+    const profileBox = await page.locator(".sidebar-footer").boundingBox();
+    expect(sidebarBox).not.toBeNull();
+    expect(profileBox).not.toBeNull();
+    expect(Math.round(sidebarBox!.y)).toBe(0);
+    expect(profileBox!.y).toBeGreaterThanOrEqual(0);
+    expect(profileBox!.y + profileBox!.height).toBeLessThanOrEqual(
+      vp.height + 1,
+    );
+  }
+
+  await page.getByTestId("sidebar-toggle").click();
+  const collapsedBox = await page.locator(".history-sidebar").boundingBox();
+  expect(collapsedBox).not.toBeNull();
+  expect(Math.round(collapsedBox!.y)).toBe(0);
+});

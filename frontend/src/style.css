@@ -34,9 +34,10 @@
 html,
 body {
   margin: 0;
+  height: 100%;
   background: var(--bg);
   color: var(--text);
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 button,
@@ -1478,13 +1479,18 @@ main {
 /* Phase 3: History Sidebar & New Challenge Modal */
 .app-layout {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   width: 100%;
+  overflow: hidden;
 }
 
 .app-shell {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: clip;
 }
 
 .history-sidebar {
@@ -1494,9 +1500,7 @@ main {
   border-right: 1px solid #EFE6D8;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  position: sticky;
-  top: 0;
+  height: 100%;
   z-index: 40;
 }
 
@@ -1507,6 +1511,7 @@ main {
 }
 
 .sidebar-top {
+  flex-shrink: 0;
   padding: 16px 14px 12px;
   display: flex;
   flex-direction: column;
@@ -1571,6 +1576,7 @@ main {
 
 .sidebar-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px 10px;
   display: flex;
@@ -1759,6 +1765,7 @@ main {
 }
 
 .sidebar-footer {
+  flex-shrink: 0;
   padding: 12px 14px;
   border-top: 1px solid #EFE6D8;
   background: #F2EADF;
@@ -1865,14 +1872,26 @@ main {
 }
 
 @media (max-width: 960px) {
+  html,
+  body {
+    height: auto;
+    overflow-y: auto;
+    overflow-x: clip;
+  }
   .app-layout {
     flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  .app-shell {
+    height: auto;
+    overflow: visible;
   }
   .history-sidebar {
     width: 100%;
     height: auto;
     max-height: 320px;
-    position: static;
     border-right: none;
     border-bottom: 1px solid #EFE6D8;
   }
