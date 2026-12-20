@@ -184,3 +184,29 @@ test("reopens a previous demo session from the history sidebar with score and ev
     expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
   }
 });
+
+test("page refresh resumes the current session without creating a new one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Your hypothesis" })
+    .fill("it never goes out of bounds");
+  await page.getByRole("button", { name: "Send hypothesis" }).click();
+  await expect(page.locator(".evidence.refuted")).toBeVisible();
+
+  const beforeRes = await page.request.get("/api/sessions");
+  expect(beforeRes.ok()).toBe(true);
+  const beforeCount = (await beforeRes.json()).length;
+
+  await page.reload();
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.locator(".evidence.refuted")).toBeVisible();
+  await expect(page.getByText("it never goes out of bounds")).toBeVisible();
+
+  const afterRes = await page.request.get("/api/sessions");
+  expect(afterRes.ok()).toBe(true);
+  const afterCount = (await afterRes.json()).length;
+  expect(afterCount).toBe(beforeCount);
+});

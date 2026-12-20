@@ -22,6 +22,8 @@ import DemoToggle from "./components/DemoToggle";
 import HistorySidebar from "./components/HistorySidebar";
 import Icon from "./components/Icon";
 
+const ACTIVE_SESSION_KEY = "inquisitor_active_session_id";
+
 export default function App() {
   const store = useSession();
   const socket = useRef<SessionSocket | null>(null);
@@ -55,6 +57,7 @@ export default function App() {
     try {
       const response = await createSession(id, isDemo);
       if (ticket !== generation.current) return;
+      localStorage.setItem(ACTIVE_SESSION_KEY, response.session_id);
       store.initialize(response);
       setSelected(id);
       setDemo(isDemo);
@@ -72,7 +75,10 @@ export default function App() {
     }
   }
 
-  async function openSession(id: string) {
+  async function openSession(
+    id: string,
+    options: { fallbackOnFail?: boolean } = {},
+  ) {
     const ticket = ++generation.current;
     setLoading(true);
     setPickerOpen(false);
@@ -82,6 +88,7 @@ export default function App() {
     try {
       const replay = await getSessionReplay(id);
       if (ticket !== generation.current) return;
+      localStorage.setItem(ACTIVE_SESSION_KEY, id);
       store.restore(replay);
       setSelected(replay.challenge_id);
       setDemo(Boolean(replay.state.demo_mode));
@@ -93,6 +100,12 @@ export default function App() {
       }
       void refreshSessions();
     } catch (error) {
+      if (ticket !== generation.current) return;
+      if (options.fallbackOnFail) {
+        localStorage.removeItem(ACTIVE_SESSION_KEY);
+        void start("total_off_by_one", false);
+        return;
+      }
       store.setError(
         error instanceof Error
           ? error.message
@@ -120,6 +133,7 @@ export default function App() {
       await deleteSession(id);
       await refreshSessions();
       if (wasActive) {
+        localStorage.removeItem(ACTIVE_SESSION_KEY);
         void start(selected, false);
       }
     } catch (error) {
@@ -134,7 +148,12 @@ export default function App() {
       .then((data) => {
         if (active) {
           setChallenges(data);
-          void start("total_off_by_one", false);
+          const savedId = localStorage.getItem(ACTIVE_SESSION_KEY);
+          if (savedId) {
+            void openSession(savedId, { fallbackOnFail: true });
+          } else {
+            void start("total_off_by_one", false);
+          }
         }
       })
       .catch(() => {
