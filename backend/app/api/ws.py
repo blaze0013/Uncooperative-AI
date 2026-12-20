@@ -1,5 +1,6 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import TypeAdapter, ValidationError
+from app.api.rest import rehydrate_session
 from app.config import FRONTEND_ORIGIN
 from app.schemas import ClientEvent
 
@@ -13,7 +14,7 @@ async def session_socket(socket: WebSocket, session_id: str, after: int = 0) -> 
     if origin and origin != FRONTEND_ORIGIN:
         await socket.close(code=1008)
         return
-    session = socket.app.state.sessions.get(session_id)
+    session = rehydrate_session(socket.app, session_id)
     if not session or after < 0 or after > session.server_seq:
         await socket.close(code=1008)
         return

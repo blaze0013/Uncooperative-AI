@@ -322,3 +322,70 @@ async def test_pass_without_supported_claim_and_inconclusive_mastery(session: Se
     assert rep['mastery']['bounds']['observations'] == 0
     assert all('total()' in chip for chip in rep['keep_questioning'])
     assert all('average' not in chip.lower() and 'factorial' not in chip.lower() for chip in rep['keep_questioning'])
+
+
+def test_backend_restart_rehydrates_session_and_resumes_ws() -> None:
+    challenge = load_challenges()['total_off_by_one']
+    with TestClient(app) as client:
+        created = client.post('/api/sessions', json={'challenge_id': challenge.id}).json()
+        sid = created['session_id']
+        with client.websocket_connect(f'/ws/sessions/{sid}') as socket:
+            socket.receive_json()  # opening question
+            socket.receive_json()  # initial state
+            socket.send_json({
+                'type': 'learner_message',
+                'seq': 1,
+                'client_state_version': 0,
+                'text': 'for a one-element list it reads index 1',
+                'code': challenge.buggy_code,
+            })
+            while True:
+                ev = socket.receive_json()
+                if ev['type'] == 'state':
+                    last_seq = ev['seq']
+                    assert ev['payload']['score'] == 15
+                    assert ev['payload']['trap_state'] == 'raised'
+                    break
+
+        # Simulate backend restart: clear in-memory sessions dict.
+        app.state.sessions.clear()
+
+        replay = client.get(f'/api/sessions/{sid}/replay').json()
+        assert replay['can_reconnect'] is True
+        assert replay['state']['score'] == 15
+        assert replay['state']['trap_state'] == 'raised'
+
+        with client.websocket_connect(f'/ws/sessions/{sid}?after={last_seq}') as socket:
+            state_ev = socket.receive_json()
+            assert state_ev['type'] == 'state'
+            socket.send_json({
+                'type': 'trap_response',
+                'seq': 2,
+                'client_state_version': 1,
+                'action': 'challenge',
+                'text': 'for a one-element list it reads index 1',
+            })
+            while True:
+                ev = socket.receive_json()
+                if ev['type'] == 'state':
+                    assert ev['payload']['score'] == 30
+                    assert ev['payload']['trap_state'] == 'resolved'
+                    break
+
+        # Completed session remains read-only after restart.
+        with client.websocket_connect(f'/ws/sessions/{sid}') as socket:
+            while socket.receive_json()['type'] != 'state':
+                pass
+            socket.send_json({
+                'type': 'submit_repair',
+                'seq': 3,
+                'client_state_version': 2,
+                'code': challenge.reference_fix,
+            })
+            while True:
+                ev = socket.receive_json()
+                if ev['type'] == 'state' and ev['payload']['phase'] == 'REPORT':
+                    break
+        app.state.sessions.clear()
+        done_replay = client.get(f'/api/sessions/{sid}/replay').json()
+        assert done_replay['can_reconnect'] is False

@@ -204,6 +204,13 @@ test("page refresh resumes the current session without creating a new one", asyn
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
   await expect(page.locator(".evidence.refuted")).toBeVisible();
   await expect(page.getByText("it never goes out of bounds")).toBeVisible();
+  await expect(page.getByTestId("hypothesis-input")).toBeEnabled();
+  await page
+    .getByTestId("hypothesis-input")
+    .fill("for a one-element list it reads index 1");
+  await page.getByTestId("send-hypothesis").click();
+  await expect(page.locator(".evidence.supported")).toBeVisible();
+  await expect(page.locator(".score-bar strong").first()).toContainText("15");
 
   const afterRes = await page.request.get("/api/sessions");
   expect(afterRes.ok()).toBe(true);

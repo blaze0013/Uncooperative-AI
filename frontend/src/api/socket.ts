@@ -8,22 +8,50 @@ export class SessionSocket {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nextSeq = 0;
   private pending: number | null = null;
+
   constructor(private sessionId: string) {
     this.nextSeq = useSession.getState().state?.last_client_seq ?? 0;
     this.connect();
   }
+
+  private detach(ws: WebSocket | null) {
+    if (!ws) return;
+    ws.onopen = null;
+    ws.onmessage = null;
+    ws.onclose = null;
+  }
+
   private connect() {
+    if (this.stopped) return;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.socket) {
+      this.detach(this.socket);
+      if (this.socket.readyState <= WebSocket.OPEN) {
+        this.socket.close();
+      }
+      this.socket = null;
+    }
     const store = useSession.getState();
     store.setConnection("connecting");
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    this.socket = new WebSocket(
+    const ws = new WebSocket(
       `${protocol}//${location.host}/ws/sessions/${this.sessionId}?after=${store.lastServerSeq}`,
     );
-    this.socket.onopen = () => {
+    this.socket = ws;
+
+    ws.onopen = () => {
+      if (this.stopped || this.socket !== ws) return;
       this.retries = 0;
-      useSession.getState().setConnection("online");
+      const state = useSession.getState();
+      state.setConnection("online");
+      state.setError(null);
     };
-    this.socket.onmessage = (message) => {
+
+    ws.onmessage = (message) => {
+      if (this.stopped || this.socket !== ws) return;
       let event: ServerEvent;
       try {
         event = JSON.parse(String(message.data)) as ServerEvent;
@@ -46,8 +74,10 @@ export class SessionSocket {
         }
       }
     };
-    this.socket.onclose = (event) => {
-      if (this.stopped) return;
+
+    ws.onclose = (event) => {
+      if (this.stopped || this.socket !== ws) return;
+      this.socket = null;
       const state = useSession.getState();
       state.setConnection("offline");
       state.setBusy(false);
@@ -67,6 +97,7 @@ export class SessionSocket {
       );
     };
   }
+
   send(action: ClientAction): boolean {
     const store = useSession.getState();
     if (
@@ -86,9 +117,17 @@ export class SessionSocket {
     this.socket.send(JSON.stringify(event));
     return true;
   }
+
   close() {
     this.stopped = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.socket?.close();
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.detach(this.socket);
+    if (this.socket && this.socket.readyState <= WebSocket.OPEN) {
+      this.socket.close();
+    }
+    this.socket = null;
   }
 }

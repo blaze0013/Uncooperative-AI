@@ -82,6 +82,74 @@ class Session:
         self.emit('state', self.public())
         self.persist()
 
+    @classmethod
+    def from_stored(cls, record: dict, events: list[dict], challenge: Challenge, store: EventStore) -> 'Session':
+        self = cls.__new__(cls)
+        state = record.get('state') or {}
+        self.id = record['id']
+        self.challenge = challenge
+        self.store = store
+        self.demo_mode = bool(state.get('demo_mode', False))
+        self.phase = str(state.get('phase', 'INQUIRY'))
+        self.score = int(state.get('score', 0))
+        self.tokens = int(state.get('tokens', START_TOKENS))
+        self.start_tokens = START_TOKENS
+        self.unlocked_level = int(state.get('unlocked_level', 0))
+        self.attempts = int(state.get('attempts', 0))
+        self.code = record['code'] if record.get('code') is not None else challenge.buggy_code
+        self.title = record.get('title') or challenge.title
+        self.version = int(state.get('state_version', 0))
+        self.client_seq = int(state.get('last_client_seq', 0))
+        self.events = list(events)
+        self.server_seq = max((int(e.get('seq', 0)) for e in self.events), default=0)
+        self.rates = deque()
+        self.lock = asyncio.Lock()
+        self.llm = get_llm(self.demo_mode)
+        self.runner = SubprocessRunner()
+        self.diagnosis_private = diagnose(challenge)
+        self._provider_notice_sent = any(
+            e.get('type') == 'error' and e.get('payload', {}).get('code') == 'provider_fallback'
+            for e in self.events
+        )
+        self.claims = set()
+        self.turns = 0
+        self.trap = TrapState(state=str(state.get('trap_state', 'pending')))
+        self.mastery = {concept: Mastery() for concept in CONCEPTS}
+        trap_raises = 0
+        repair_count = 0
+        for ev in self.events:
+            ev_type = ev.get('type')
+            payload = ev.get('payload') or {}
+            if ev_type == 'learner_message':
+                self.turns += 1
+            elif ev_type == 'evidence':
+                identity = payload.get('claim_hash')
+                if identity and payload.get('verdict') != Verdict.INCONCLUSIVE.value:
+                    self.claims.add(identity)
+                if payload.get('distinct') and payload.get('verdict') in ('SUPPORTED', 'REFUTED'):
+                    claim_obj = payload.get('claim')
+                    if isinstance(claim_obj, dict):
+                        self.observe(payload['verdict'] == 'SUPPORTED', claim_obj.get('family'))
+            elif ev_type == 'trap':
+                trap_raises += 1
+            elif ev_type == 'trap_result':
+                outcome = payload.get('outcome')
+                if outcome in ('caught', 'fell_for', 'ignored'):
+                    self.trap.state = 'resolved'
+                    self.trap.outcome = outcome
+                    self.trap.recovery_available = outcome == 'fell_for'
+                    if outcome in ('caught', 'fell_for'):
+                        self.observe(outcome == 'caught')
+                elif outcome == 'recovered':
+                    self.trap.recovery_available = False
+            elif ev_type == 'repair_result':
+                repair_count += 1
+                if not payload.get('passed') or repair_count == 1:
+                    self.observe(bool(payload.get('passed')))
+        if self.trap.state == 'raised' and trap_raises > 1:
+            self.trap.ignores = trap_raises - 1
+        return self
+
     def emit(self, kind: str, payload: dict) -> dict:
         guarded = dict(payload)
         skip_guard = kind == 'ai_message' and guarded.get('kind') == 'debrief' and self.phase == 'DEBRIEF'

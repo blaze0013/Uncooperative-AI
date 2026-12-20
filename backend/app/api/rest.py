@@ -30,8 +30,28 @@ def _derive_status(state: dict, updated_at: str | None) -> str:
     return 'in_progress'
 
 
+def rehydrate_session(app: object, session_id: str) -> Session | None:
+    sessions = app.state.sessions  # type: ignore[attr-defined]
+    existing = sessions.get(session_id)
+    if existing:
+        return existing
+    if len(sessions) >= 500:
+        return None
+    store = app.state.store  # type: ignore[attr-defined]
+    record = store.get_session(session_id)
+    if not record:
+        return None
+    challenge = load_challenges().get(record['challenge_id'])
+    if not challenge:
+        return None
+    events = store.events(session_id)
+    session = Session.from_stored(record, events, challenge, store)
+    sessions[session.id] = session
+    return session
+
+
 def get_session(request: Request, session_id: str) -> Session:
-    session = request.app.state.sessions.get(session_id)
+    session = rehydrate_session(request.app, session_id)
     if not session:
         raise HTTPException(404, 'Session not found; start a new investigation.')
     return session
@@ -94,6 +114,8 @@ def replay(session_id: str, request: Request) -> dict:
     events = request.app.state.store.events(session_id)
     report_payload = next((e['payload'] for e in reversed(events) if e['type'] == 'report'), None)
     status = _derive_status(state, record['updated_at'])
+    if state.get('phase') == 'INQUIRY':
+        rehydrate_session(request.app, session_id)
     can_reconnect = session_id in request.app.state.sessions and state.get('phase') == 'INQUIRY'
     return {
         'session_id': record['id'],
